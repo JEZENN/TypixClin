@@ -49075,16 +49075,29 @@ document.getElementById('friends-add-input')?.addEventListener('keydown', functi
         nudge.classList.add('hide');
     };
 
-    /* Appelée par le module Présentation (Onb.close()) une fois le modal
-       Présentation refermé pour un nouveau compte : affiche la notif de
-       bienvenue mise en attente par checkAndShow() ci-dessus, si elle n'a
-       pas déjà été affichée entre-temps par le filet de sécurité. */
-    window._tpxConsumePendingWelcomeNudge = function () {
-        if (!window._pendingWelcomeNudge) return;
-        var p = window._pendingWelcomeNudge;
-        window._pendingWelcomeNudge = null;
-        showNudge({ patch: p });
-    };
+    /* ── Moment de l'affichage ───────────────────────────────────────────
+       Jamais pendant la présentation, ni avant qu'elle ait été proposée (état
+       window._tpxOnbEtat posé par le module Présentation : attente / ouverte /
+       finie), ni par-dessus une autre fenêtre ouverte (Nouveautés,
+       Paramètres…) : la notif attend, sans limite de temps de lecture, puis
+       s'affiche une à deux secondes après. */
+    var _attenteT = null;
+    function libre() {
+        if (window.TPXOnboarding && window._tpxOnbEtat !== 'finie') return false;
+        return !document.querySelector('.tpx-onb-overlay, [class*="modal-overlay"].active');
+    }
+    function quandLibre(uid, fn) {
+        clearInterval(_attenteT);
+        var ok = 0, n = 0;
+        _attenteT = setInterval(function () {
+            /* 2 h au plus (onglet oublié) : sinon, à la prochaine ouverture */
+            if (!sameSession(uid) || ++n > 7200) { clearInterval(_attenteT); _attenteT = null; return; }
+            ok = libre() ? ok + 1 : 0;
+            if (ok < 2) return;
+            clearInterval(_attenteT); _attenteT = null;
+            fn();
+        }, 1000);
+    }
 
     window.feedbackNudgeOpen = function() {
         feedbackNudgeDismiss();
@@ -49153,30 +49166,12 @@ document.getElementById('friends-add-input')?.addEventListener('keydown', functi
         /* --- 1) Nouvel utilisateur : notif de bienvenue UNIQUEMENT ----------
            On « consomme » la campagne en cours au passage : il ne recevra
            jamais le rattrapage des campagnes déjà lancées.
-           Elle n'apparaît plus sur ce minuteur fixe : elle attend la fermeture
-           du modal Présentation (voir Onb.close() et _tpxConsumePendingWelcomeNudge
-           ci-dessous), avec un filet de sécurité si la présentation ne se
-           déclenche jamais (Firestore indisponible, onglet dupliqué, etc.).
-           BUGFIX : ce filet était à 15s -- trop court, plus
-           court que le temps que beaucoup de gens passent réellement à lire
-           la présentation. Il se déclenchait donc presque systématiquement
-           AVANT la fermeture réelle du modal (signalé par l'utilisateur :
-           le bandeau apparaissait PENDANT la présentation, pas après),
-           annulant l'intention même de ce garde. Remonté une première fois
-           à 60s, encore jugé trop court par l'utilisateur -- remonté à 2
-           minutes (120s) : une présentation normale se ferme largement
-           avant, donc le vrai déclencheur (Onb.close()) arrive presque
-           toujours en premier ; en cas de souci réel (Firestore
-           indisponible, etc.), le bandeau reste garanti de finir par
-           apparaître, juste plus tard. */
+           Elle n'apparaît qu'une fois la présentation terminée ou passée,
+           jamais pendant, quel que soit le temps passé à la lire (quandLibre). */
         if (!udata.feedbackNudgeSeen) {
             if (camp.campaignId) welcomePatch.feedbackCampaignSeen = camp.campaignId;
-            window._pendingWelcomeNudge = welcomePatch;
-            setTimeout(function () {
-                if (window._pendingWelcomeNudge && typeof window._tpxConsumePendingWelcomeNudge === 'function') {
-                    window._tpxConsumePendingWelcomeNudge();
-                }
-            }, 120000);
+            window._pendingWelcomeNudge = welcomePatch;   /* en attente de la fin de la présentation */
+            quandLibre(uid, function () { window._pendingWelcomeNudge = null; showNudge({ patch: welcomePatch }); });
             return;
         }
 
@@ -49199,7 +49194,7 @@ document.getElementById('friends-add-input')?.addEventListener('keydown', functi
             }
         }
 
-        showNudge({ title: camp.title, desc: camp.desc, patch: campPatch });
+        quandLibre(uid, function () { showNudge({ title: camp.title, desc: camp.desc, patch: campPatch }); });
     }
 
     /* ── Déclenchement à la connexion ───────────────────────────────────── */
@@ -49231,6 +49226,8 @@ document.getElementById('friends-add-input')?.addEventListener('keydown', functi
     function onLoggedOut() {
         if (_pollTimer)  { clearInterval(_pollTimer);  _pollTimer  = null; }
         if (_delayTimer) { clearTimeout(_delayTimer);  _delayTimer = null; }
+        if (_attenteT)   { clearInterval(_attenteT);   _attenteT   = null; }
+        window._pendingWelcomeNudge = null;
         if (nudge.classList.contains('show')) window.feedbackNudgeDismiss();
     }
 
@@ -68821,7 +68818,8 @@ trainingsPage: {
         function open(fromVersion) {
             var from = (typeof fromVersion === 'number') ? fromVersion : 0;
             pages = activePages(from);
-            if (!pages.length) return;
+            if (!pages.length) { if (!overlay) window._tpxOnbEtat = 'finie'; return; }
+            window._tpxOnbEtat = 'ouverte';   /* lu par la notif « Donner votre avis » (feedback-nudge) */
             mode = from === 0 ? 'full' : 'update';
             idx = (mode === 'full') ? -1 : 0;
             answers = {};
@@ -68877,17 +68875,11 @@ trainingsPage: {
             if (!overlay) return;
             if (onEscHandler) { document.removeEventListener('keydown', onEscHandler); onEscHandler = null; }
             var ov = overlay; overlay = null;
-            var _wasFullOnboarding = (mode === 'full');
             ov.classList.add('closing');
             setTimeout(function () {
                 if (ov.parentNode) ov.parentNode.removeChild(ov);
                 scrollUnlock(ONB_LOCK);
-                // Nouveau compte : la notif « Donner votre avis » attendait la fin
-                // de la présentation plutôt que d'apparaître par-dessus sur un
-                // minuteur fixe indépendant.
-                if (_wasFullOnboarding && typeof window._tpxConsumePendingWelcomeNudge === 'function') {
-                    setTimeout(window._tpxConsumePendingWelcomeNudge, 500);
-                }
+                window._tpxOnbEtat = 'finie';   /* la notif « Donner votre avis » attend ce moment (feedback-nudge) */
             }, 200);
         }
 
@@ -69170,6 +69162,7 @@ function watch() {
 
         if (!u || !u.uid) {
             checkedFor = null;
+            window._tpxOnbEtat = 'attente';
             return;
         }
 
@@ -69179,19 +69172,21 @@ function watch() {
         /* Une seule vérification Firestore par compte
            pendant ce chargement de page. */
         checkedFor = u.uid;
+        window._tpxOnbEtat = 'attente';
 
         seenVersion(u.uid).then(function (v) {
 
             /* Firestore inaccessible :
                on ne montre rien par précaution. */
-            if (v == null) return;
+            if (v == null) { window._tpxOnbEtat = 'finie'; return; }
 
             /* Présentation déjà vue */
-            if (v >= ONB_VERSION) return;
+            if (v >= ONB_VERSION) { window._tpxOnbEtat = 'finie'; return; }
 
             /* Rien de nouveau à montrer */
             if (!activePages(v).length) {
                 markDone(ONB_VERSION);
+                window._tpxOnbEtat = 'finie';
                 return;
             }
 
@@ -69211,6 +69206,7 @@ function watch() {
 
         }).catch(function () {
             /* Ne rien afficher si Firestore ne répond pas */
+            window._tpxOnbEtat = 'finie';
         });
 
     }, 900);
