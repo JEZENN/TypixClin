@@ -16791,7 +16791,7 @@ html[data-theme="pastel"] .tpx-prem-crown { color: #dfa441; }
 <header class="header" id="header">
     <div class="container header-container">
         <a href="index.html" class="logo">
-            <span class="logo-icon tpx-logo-tx" style="background:none!important;box-shadow:none!important;border-radius:0!important;padding:0!important"><svg viewBox="0 0 64 64" width="100%" height="100%" aria-hidden="true" focusable="false"><defs><clipPath id="tpxLogoClip"><rect x="18" y="6" width="40" height="52" rx="7"/></clipPath></defs><g clip-path="url(#tpxLogoClip)"><rect x="18" y="6" width="20" height="22" fill="#3b82f6"/><rect x="38" y="6" width="20" height="22" fill="#93c5fd"/><rect x="18" y="28" width="40" height="30" fill="#2563eb"/></g><rect x="5" y="19" width="31" height="31" rx="6" fill="#1e40af"/><text x="20.5" y="40.5" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="15" fill="#ffffff">Tx</text></svg></span>
+            <span class="logo-icon tpx-logo-tx" style="background:none!important;box-shadow:none!important;border-radius:0!important;padding:0!important"><svg viewBox="0 0 64 64" width="100%" height="100%" aria-hidden="true" focusable="false"><defs><clipPath id="tpxLogoClip"><rect x="18" y="6" width="40" height="52" rx="7"/></clipPath></defs><g clip-path="url(#tpxLogoClip)"><rect x="18" y="6" width="20" height="22" fill="#3b82f6"/><rect x="38" y="6" width="20" height="22" fill="#93c5fd"/><rect x="18" y="28" width="40" height="30" fill="#2563eb"/></g><rect x="45.6" y="10" width="4.8" height="14" rx="1.2" fill="#1e40af"/><rect x="41" y="14.6" width="14" height="4.8" rx="1.2" fill="#1e40af"/><rect x="5" y="19" width="31" height="31" rx="6" fill="#1e40af"/><text x="20.5" y="40.5" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="15" fill="#ffffff">Tx</text></svg></span>
             TypixClin<span class="tpx-app-tag">EDN</span>
         </a>
         <a class="tpx-prem-crown" id="tpx-prem-crown" href="comptepremium.html?from=edn" hidden aria-label="Compte Premium"><i class="fas fa-crown" aria-hidden="true"></i></a>
@@ -26133,6 +26133,7 @@ async function checkAndAutoSaveCloud(userId) {
         // EFFECTUER LA SAUVEGARDE SI NÉCESSAIRE
         // ═══════════════════════════════════════════════════════
         
+        if (needsCloudSave && window.tpxPremiumLocked) return;   /* lecture seule : rien n'a pu changer, et le serveur refuserait l'écriture */
         if (needsCloudSave) {
             
             
@@ -26156,8 +26157,8 @@ async function checkAndAutoSaveCloud(userId) {
             } else {
                 console.warn('⚠️ Sauvegarde cloud automatique échouée:', result.error);
                 
-                // Notification d'échec
-                setSaveIndicator('error');
+                // Notification d'échec (pas en lecture seule : le refus du serveur y est normal)
+                setSaveIndicator(window.tpxPremiumLocked ? 'hidden' : 'error');
             }
         } else {
             
@@ -26405,6 +26406,7 @@ function loadUserData(userId) {
 				_tpxUnconfirmedOptimistic = false; // un vrai snapshot serveur remplace l'état optimiste
 				if (docSnap.exists()) {
 					const newData = docSnap.data();
+					if (window._tpxClAbsorber) window._tpxClAbsorber(newData && newData.checklistDel);   /* tâches supprimées sur un autre appareil */
 					
 					    firebaseDataLoaded = true; if (window.tpxSkelReady) window.tpxSkelReady('data');
 							setSaveIndicator('loaded');   // fin de chargement (pas une sauvegarde)
@@ -26521,7 +26523,7 @@ function loadUserData(userId) {
 								: (newData.planningData || {})),
 							checklistData: (_isOwnPureEcho && userData.checklistData) ? userData.checklistData : (_localChecklistBeforeSnapshot
 								? _tpxMergeChecklistData(newData.checklistData || [], _localChecklistBeforeSnapshot)
-								: (newData.checklistData || [])),
+								: (window._tpxClFiltrer ? window._tpxClFiltrer(newData.checklistData || []) : newData.checklistData || [])),
 							selectedResources: (_isOwnSaveEcho && userData.selectedResources) ? userData.selectedResources : (newData.selectedResources || []),
 							trainings: (_isOwnSaveEcho && userData.trainings) ? userData.trainings : (!_trainingsWereMissing ? newData.trainings : _tpxSafeDefaultTrainings()),
 							deletedDefaultIds: (_isOwnSaveEcho && userData.deletedDefaultIds) ? userData.deletedDefaultIds : (newData.deletedDefaultIds || []),
@@ -27614,9 +27616,18 @@ function _tpxMergeChecklistData(serverArr, localArr) {
     var merged = [];
     (localArr || []).forEach(function (item) { if (item && item.id != null && !seen[item.id]) { seen[item.id] = true; merged.push(byId[item.id]); } });
     (serverArr || []).forEach(function (item) { if (item && item.id != null && !seen[item.id]) { seen[item.id] = true; merged.push(byId[item.id]); } });
-    return merged;
+    return _tpxClFiltrer(merged);
 }
 window._tpxMergeChecklistData = _tpxMergeChecklistData;
+/* tâches supprimées de la To-Do List : leur id est retenu 20 jours (champ checklistDel du document, partagé entre appareils)
+   pour qu'une sauvegarde venant d'un appareil qui l'avait encore ne la fasse pas revenir */
+var _tpxClMorts = {};
+function _tpxClAbsorber(m) { if (!m || typeof m !== 'object') return; Object.keys(m).forEach(function (k) { var v = +m[k] || 0; if (v > (_tpxClMorts[k] || 0)) _tpxClMorts[k] = v; }); }
+function _tpxClMarquer(id) { if (id != null) _tpxClMorts[String(id)] = Date.now(); }
+function _tpxClMortsPour() { var lim = Date.now() - 20 * 86400000, o = {}; Object.keys(_tpxClMorts).forEach(function (k) { if (_tpxClMorts[k] >= lim) o[k] = _tpxClMorts[k]; }); return o; }
+function _tpxClFiltrer(arr) { if (!Array.isArray(arr)) return arr; var out = arr.filter(function (i) { return !(i && i.id != null && _tpxClMorts[String(i.id)]); }); return out.length === arr.length ? arr : out; }
+function _tpxClEcrire(p, srv) { _tpxClAbsorber(srv && srv.checklistDel); _tpxClAbsorber(p && p.checklistDel); return Object.assign({}, p, { checklistData: _tpxClFiltrer(p.checklistData || []), checklistDel: _tpxClMortsPour() }); }
+window._tpxClAbsorber = _tpxClAbsorber; window._tpxClMarquer = _tpxClMarquer; window._tpxClFiltrer = _tpxClFiltrer; window._tpxClEcrire = _tpxClEcrire;
 
 // ── BUGFIX : la fusion anti-course multi-onglets ci-dessus
 //    protège bien contre deux onglets légitimes qui divergent, mais elle
@@ -28098,7 +28109,7 @@ if (isLegacyMigrationConfirmedForCurrentUser()) {
                 _catWritten = _tpxCatalogsMerge(_serverData ? _serverData.catalogs : null, _catLocal);
                 if (_catWritten) _toWrite = Object.assign({}, _finalDataToSave, { catalogs: _catWritten });
             }
-            transaction.update(_ref, _toWrite);
+            transaction.update(_ref, window._tpxClEcrire ? window._tpxClEcrire(_toWrite, _serverData) : _toWrite);
         });
         if (_skippedStaleSave) {
             // Rien n'a été écrit : une sauvegarde plus récente de cet onglet est déjà en base et
@@ -28134,7 +28145,7 @@ if (isLegacyMigrationConfirmedForCurrentUser()) {
                 var _newerLocalEdits = (_dataRevisionCounter !== _savingRevision);
                 userData.items = _newerLocalEdits ? _tpxMergeItemsMaps(_finalDataToSave.items, userData.items) : _finalDataToSave.items;
                 userData.planningData = _newerLocalEdits ? _tpxMergePlanningData(_finalDataToSave.planningData, userData.planningData) : _finalDataToSave.planningData;
-                userData.checklistData = _newerLocalEdits ? _tpxMergeChecklistData(_finalDataToSave.checklistData, userData.checklistData) : _finalDataToSave.checklistData;
+                userData.checklistData = _newerLocalEdits ? _tpxMergeChecklistData(_finalDataToSave.checklistData, userData.checklistData) : (window._tpxClFiltrer ? window._tpxClFiltrer(_finalDataToSave.checklistData) : _finalDataToSave.checklistData);
             }
             // BUGFIX : si une restauration admin plus récente a été
             // détectée et adoptée ci-dessus, mémoriser son horodatage — sinon la
@@ -32797,7 +32808,7 @@ let ignoreScrollClose = false;
 				planningData = userData.planningData;
 			}
 			if (userData.checklistData) {
-				checklistData = userData.checklistData;
+				checklistData = userData.checklistData = (window._tpxClFiltrer ? window._tpxClFiltrer(userData.checklistData) : userData.checklistData);
 			}
 		}
 
@@ -34063,6 +34074,7 @@ function deleteChecklistItem(id) {
     var itemToDelete = checklistData.find(function(i) { return i.id === id; });
     var itemKey = itemToDelete ? itemToDelete.itemKey : null;
     
+    if (window._tpxClMarquer) window._tpxClMarquer(id);   /* retenue : une sauvegarde d'un autre appareil ne la fera pas revenir */
     checklistData = checklistData.filter(i => i.id !== id);
     saveData();
     renderChecklist();
@@ -75354,11 +75366,12 @@ html body .pdd-chip.pdd-spec-btn.tpx-pdd-open .pdd-spec-pill { background: #fff 
 /* écrans moyens (iPad, petit ordinateur) : colonnes de jour confortables, la grille défile horizontalement
    (comme le planning du mois) ; la colonne des heures reste visible à gauche */
 @media (max-width: 1180px), (max-width: 1366px) and (pointer: coarse) {
-    #tpx-wk.tpx-wk-grille { overflow-x: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; scrollbar-width: thin; scrollbar-color: var(--gray-300) transparent; }
+    #tpx-wk.tpx-wk-grille { padding-left: 6px; padding-right: 8px; overflow-x: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; scrollbar-width: thin; scrollbar-color: var(--gray-300) transparent; }
     #tpx-wk.tpx-wk-grille::-webkit-scrollbar { height: 6px; }
     #tpx-wk.tpx-wk-grille::-webkit-scrollbar-thumb { background: var(--gray-300); border-radius: 3px; }
     #tpx-wk.tpx-wk-grille .tpx-wk-g { min-width: 1374px; }   /* environ 190 px par jour */
-    #tpx-wk.tpx-wk-grille .tpx-wk-c0, #tpx-wk.tpx-wk-grille .tpx-wk-lab, #tpx-wk.tpx-wk-grille .tpx-wk-hours { position: sticky; left: 0; top: auto; z-index: 6; background: var(--white); }
+    #tpx-wk.tpx-wk-grille .tpx-wk-c0, #tpx-wk.tpx-wk-grille .tpx-wk-lab, #tpx-wk.tpx-wk-grille .tpx-wk-hours { position: sticky; left: 0; top: auto; z-index: 6; background: var(--white);
+        box-shadow: -7px 0 0 var(--white); }   /* couvre la marge intérieure à gauche : la grille défilée n'y apparaît pas */
     #tpx-wk.tpx-wk-grille .tpx-wk-dh { position: relative; top: auto; }
 }
 /* au doigt : une case se déplace dès qu’on la fait glisser (pas de défilement de la page depuis une case), pas de loupe / menu iOS */
@@ -75521,6 +75534,11 @@ html body .pdd-chip.pdd-spec-btn.tpx-pdd-open .pdd-spec-pill { background: #fff 
 /* logo TypixClin : le dessin remplit la case de l'icône (même taille qu'avant), sans le fond dégradé ni l'ombre du thème */
 .logo-icon.tpx-logo-tx { background: none !important; box-shadow: none !important; border-radius: 0 !important; padding: 0 !important; overflow: visible; }
 .logo-icon.tpx-logo-tx > svg { display: block; width: 100%; height: 100%; }
+/* menu « Valider un tour + la tâche » : 10 niveaux de confiance en 2 lignes de 5 quelle que soit la largeur du menu, et assez de hauteur dépliée */
+.tpx-cl-conf.s10 { display: grid; grid-template-columns: repeat(5, minmax(0, 36px)); justify-content: center; gap: 5px; max-width: none; }
+.tpx-cl-conf.s10 .tpx-cl-cv { width: 100%; min-width: 0; }
+.tpx-cl-tour.train-cl-status-option.expanded .tpx-cl-expand.is-conf { max-height: 240px; }
+@media (hover: hover) { .tpx-cl-tour:not(.tpx-cl-legacy):hover .tpx-cl-expand.is-conf { max-height: 240px; } }
 </style>
 <script id="tpx-wk-js">
 /* ═══════════ PLANNING : VUE SEMAINE ═══════════
@@ -78179,7 +78197,7 @@ html body .pdd-chip.pdd-spec-btn.tpx-pdd-open .pdd-spec-pill { background: #fff 
         board.id = 'tpx-wk'; board.className = 'tpx-wk'; board.hidden = true;
         wrap.parentNode.insertBefore(board, wrap.nextSibling);
 
-        tg.addEventListener('click', function (e) { var b = e.target.closest('.tpx-wk-tbtn'); if (b) { _vueTouchee = true; setVue(b.getAttribute('data-vue')); } });
+        tg.addEventListener('click', function (e) { var b = e.target.closest('.tpx-wk-tbtn'); if (b) { _vueTouchee = true; setVue(b.getAttribute('data-vue'), true); } });   /* garde la semaine affichée avant le passage au mois */
         pastilleToggle(true);
         wn.addEventListener('click', function (e) { var b = e.target.closest('[data-sem]'); if (b) naviguer(+b.getAttribute('data-sem')); });
         board.addEventListener('click', clic);
