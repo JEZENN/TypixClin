@@ -54203,10 +54203,11 @@ window._applyItemPriority = function(priority, specialtyId, fc) {
   function previewLabel(c, r) { if (window.TpxFlashAlgo) { var _fcl = window.TpxFlashAlgo.label(c, r); if (_fcl) return _fcl; } var x = updateCardInterval(c, r); return x.interval <= 1 ? 'Demain' : 'Dans ' + x.interval + 'j'; }
   function statusInfo(c) {
     if (c && c.suspended) return { cls:'suspended', icon:'fa-pause', txt:'Suspendue' }; 
-    if (isDue(c)) return { cls:'due', icon:'fa-calendar-day', txt:"Aujourd'hui" };
+    if (isDue(c)) return { cls:'due', icon:'fa-bolt', txt:'0 j' };
     var d = daysUntil(c.nextReview);
-    if ((c.interval || 0) >= 21) return { cls:'known', icon:'fa-circle-check', txt:'Su (' + d + 'j)' };
-    return { cls:'soon', icon:'fa-clock', txt:'Dans ' + d + 'j' };
+    var quand = Math.max(0, d) + '\u00a0j';
+    if ((c.interval || 0) >= 21) return { cls:'known', icon:'fa-circle-check', txt: quand.charAt(0).toUpperCase() + quand.slice(1) };
+    return { cls:'soon', icon:'fa-clock', txt: quand.charAt(0).toUpperCase() + quand.slice(1) };
   }
 
   // ---------- Firestore ----------
@@ -54572,9 +54573,8 @@ window._applyItemPriority = function(priority, specialtyId, fc) {
       return '<div class="flash-item-group">' +
           '<div class="flash-item-group-head">' +
             '<span class="flash-item-group-title" title="' + label.replace(/<[^>]*>/g, '') + '">' + (key === noneKey ? '<i class="fas fa-inbox"></i> ' : '') + label + '</span>' +
-            '<span class="flash-item-group-count" title="' + count + ' carte' + (count > 1 ? 's' : '') + '">' + count + '</span>' +
-            '<button class="flash-item-group-session-btn" onclick="window._flashStartItemGroup(\'' + String(key).replace(/'/g, "\\'") + '\')">' +
-              '<i class="fas fa-bolt"></i><span class="flash-item-group-session-btn-label">Réviser</span>' +
+            '<button class="flash-launch-session-btn flash-item-group-rev" aria-label="Réviser les ' + count + ' carte' + (count > 1 ? 's' : '') + ' de ce groupe" onclick="window._flashStartItemGroup(\'' + String(key).replace(/'/g, "\\'") + '\')">' +
+              '<i class="fas fa-bolt"></i><span>Réviser</span>' +
             '</button>' +
           '</div>' +
           '<div class="flash-card-list">' + _rowsHtml(g.cards) + '</div>' +
@@ -54598,9 +54598,19 @@ window._applyItemPriority = function(priority, specialtyId, fc) {
       revBtn = '<button class="flash-launch-session-btn" disabled><i class="fas fa-bolt"></i> Réviser</button>';
     }
 
-    var bannerText = due.length
-      ? '<b>' + due.length + '</b> carte' + (due.length>1?'s':'') + ' à réviser'
-      : (cards.length ? "À jour pour <span style=\"white-space:nowrap\">aujourd'hui<span class=\"flash-uptodate-check\" aria-hidden=\"true\"><i class=\"fas fa-check\"></i></span></span>" : 'Commencez par créer une carte');
+    /* bandeau : icône dans une case + titre (+ prochaine révision quand tout est à jour) */
+    var _fcbProchain = null;
+    cards.forEach(function (c) { if (!c || c.suspended || !c.nextReview) return; var t = new Date(c.nextReview).getTime(); if (!isNaN(t) && (_fcbProchain === null || t < _fcbProchain)) _fcbProchain = t; });
+    var _fcb = function (cls, icon, titre, sous) {
+      return '<span class="tpx-fcb-ic ' + cls + '" aria-hidden="true"><i class="fas ' + icon + '"></i></span>' +
+        '<span class="tpx-fcb-tx"><span class="tpx-fcb-t">' + titre + '</span>' + (sous ? '<span class="tpx-fcb-s">' + sous + '</span>' : '') + '</span>';
+    };
+    var bannerText;
+    if (due.length) bannerText = _fcb('is-due', 'fa-layer-group', '<b>' + due.length + '</b> carte' + (due.length > 1 ? 's' : '') + ' à réviser', '');
+    else if (cards.length) {
+      var _fcbJ = _fcbProchain === null ? null : daysUntil(new Date(_fcbProchain).toISOString());
+      bannerText = _fcb('is-ok', 'fa-check', 'Vous êtes à jour', _fcbJ === null ? '' : 'Prochaine révision ' + (_fcbJ <= 0 ? "plus tard aujourd'hui" : (_fcbJ === 1 ? 'demain' : 'dans ' + _fcbJ + ' jours')));
+    } else bannerText = _fcb('is-vide', 'fa-layer-group', 'Commencez par créer une carte', '');
 
     return '<div class="flash-due-banner">' +
         '<span class="flash-due-banner-text">' + bannerText + '</span>' +
@@ -73210,7 +73220,7 @@ html[data-theme="pastel"] body #pdd-status-grid .pdd-status-card[data-status="au
   /* ---------- liste des cartes ---------- */
   function rowBadges(c) {
     var h = '';
-    if (FLAGS[c.flag]) h += '<span class="fc-row-flag f-' + c.flag + '" role="img" aria-label="Drapeau ' + FLAGS[c.flag] + '"></span>';
+    if (FLAGS[c.flag]) h += '<span class="fc-row-flag f-' + c.flag + '" role="img" aria-label="Drapeau ' + FLAGS[c.flag] + '"><i class="fas fa-flag" aria-hidden="true"></i></span>';
     if (isLeech(c)) h += '<span class="fc-row-pen">Pénible</span>';
     if (c.suspended) h += '<button type="button" class="fc-row-resume" onclick="event.stopPropagation();window.TpxFlashAlgo.resume(\'' + String(c.id).replace(/[^A-Za-z0-9_-]/g, '') + '\',\'' + String(c.speId || '').replace(/[^A-Za-z0-9_-]/g, '') + '\',this)">Réactiver</button>';
     return h ? '<span class="fc-row-badges">' + h + '</span>' : '';
@@ -75142,6 +75152,81 @@ body.tg-grid-on #page-items .filter-bar .config-resources-btn { grid-column: 1 /
 .tpx-fcs-toast.is-on { opacity: 1; transform: translate(-50%, 0); }
 .tpx-fcs-toast.is-err { background: #b91c1c; }
 @media (prefers-reduced-motion: reduce) { .flash-list-row[data-fcid].is-out, .tpx-fcs-toast { transition: none !important; } }
+
+/* ───────── Liste des flashcards : pastilles de statut, drapeaux en case, en-têtes d'item, bandeau ───────── */
+.spe-flash-info-panel .flash-list-row { gap: 0.5rem; }
+/* survol : pas de déplacement, la couleur de statut à gauche est conservée */
+.spe-flash-info-panel .flash-list-row:not(.is-out):hover,
+:where(html[data-theme="pastel"]) .spe-flash-info-panel .flash-list-row:not(.is-out):hover { transform: none; }
+.spe-flash-info-panel .flash-list-row:not(.is-sel):hover { border-color: rgba(59, 130, 246, .45); }
+.spe-flash-info-panel .flash-list-row.due:not(.is-sel):hover { border-left-color: var(--tpx-status-bad); }
+.spe-flash-info-panel .flash-list-row.soon:not(.is-sel):hover { border-left-color: var(--tpx-status-mid); }
+.spe-flash-info-panel .flash-list-row.known:not(.is-sel):hover { border-left-color: var(--tpx-status-good); }
+.spe-flash-info-panel .flash-list-row.suspended:not(.is-sel):hover { border-left-color: var(--gray-300); }
+
+/* statut : petite case pastel */
+.spe-flash-info-panel .flash-list-status {
+    height: 24px; padding: 0 8px; gap: 5px; flex-shrink: 0; box-sizing: border-box;
+    border-radius: 6px; font-size: 0.7rem; font-weight: 700; line-height: 1; letter-spacing: 0;
+    background: #f1f5f9; color: #64748b; }
+.spe-flash-info-panel .flash-list-status i { font-size: 0.68rem; line-height: 1; transform: none; }
+.spe-flash-info-panel .flash-list-status.due { background: #fee2e2; color: #b91c1c; }
+.spe-flash-info-panel .flash-list-status.soon { background: #fef3c7; color: #b45309; }
+.spe-flash-info-panel .flash-list-status.known { background: #dcfce7; color: #15803d; }
+.spe-flash-info-panel .flash-list-status.suspended { background: #f1f5f9; color: #64748b; }
+[data-theme="dark"] .spe-flash-info-panel .flash-list-status { background: #334155; color: #94a3b8; }
+[data-theme="dark"] .spe-flash-info-panel .flash-list-status.due { background: rgba(239, 68, 68, .16); color: #fca5a5; }
+[data-theme="dark"] .spe-flash-info-panel .flash-list-status.soon { background: rgba(245, 158, 11, .16); color: #fcd34d; }
+[data-theme="dark"] .spe-flash-info-panel .flash-list-status.known { background: rgba(34, 197, 94, .16); color: #86efac; }
+[data-theme="dark"] .spe-flash-info-panel .flash-list-status.suspended { background: #334155; color: #94a3b8; }
+:where(html[data-theme="pastel"]) .spe-flash-info-panel .flash-list-status.due { background: #f6e3e3; color: #a14b4b; }
+:where(html[data-theme="pastel"]) .spe-flash-info-panel .flash-list-status.soon { background: #f6eddb; color: #96702f; }
+:where(html[data-theme="pastel"]) .spe-flash-info-panel .flash-list-status.known { background: #e2efe6; color: #4b8560; }
+
+/* badges de ligne : drapeau dans une case, « Pénible » et « Réactiver » à la même hauteur */
+.spe-flash-info-panel .fc-row-badges { gap: 6px; }
+.spe-flash-info-panel .fc-row-flag {
+    width: 24px; height: 24px; border-radius: 6px; flex-shrink: 0;
+    display: inline-flex; align-items: center; justify-content: center; background: #f1f5f9; }
+.spe-flash-info-panel .fc-row-flag i { font-size: 0.68rem; line-height: 1; }
+.spe-flash-info-panel .fc-row-flag.f-corriger { background: #fee2e2; color: #dc2626; }
+.spe-flash-info-panel .fc-row-flag.f-difficile { background: #fef3c7; color: #d97706; }
+.spe-flash-info-panel .fc-row-flag.f-important { background: #dcfce7; color: #16a34a; }
+[data-theme="dark"] .spe-flash-info-panel .fc-row-flag.f-corriger { background: rgba(239, 68, 68, .16); color: #f87171; }
+[data-theme="dark"] .spe-flash-info-panel .fc-row-flag.f-difficile { background: rgba(245, 158, 11, .16); color: #fbbf24; }
+[data-theme="dark"] .spe-flash-info-panel .fc-row-flag.f-important { background: rgba(34, 197, 94, .16); color: #4ade80; }
+:where(html[data-theme="pastel"]) .spe-flash-info-panel .fc-row-flag.f-corriger { background: #f6e3e3; color: #bb5a5a; }
+:where(html[data-theme="pastel"]) .spe-flash-info-panel .fc-row-flag.f-difficile { background: #f6eddb; color: #b38539; }
+:where(html[data-theme="pastel"]) .spe-flash-info-panel .fc-row-flag.f-important { background: #e2efe6; color: #5a9a70; }
+.spe-flash-info-panel .fc-row-pen {
+    height: 24px; padding: 0 8px; box-sizing: border-box; border-radius: 6px;
+    display: inline-flex; align-items: center; font-size: 0.7rem; line-height: 1; background: #fee2e2; }
+[data-theme="dark"] .spe-flash-info-panel .fc-row-pen { background: rgba(239, 68, 68, .16); color: #fca5a5; }
+
+/* en-tête d'item : titre + bouton Réviser identique au bouton du bandeau */
+.spe-flash-info-panel .flash-item-group-head { gap: 0.75rem; }
+.spe-flash-info-panel .flash-launch-session-btn.flash-item-group-rev { padding: 0.4rem 0.8rem; font-size: 0.76rem; }
+
+/* bandeau : icône dans une case + titre / sous-titre */
+.spe-flash-info-panel .flash-due-banner-text { display: flex; align-items: center; gap: 0.7rem; }
+.tpx-fcb-ic {
+    width: 34px; height: 34px; border-radius: 9px; flex-shrink: 0;
+    display: inline-flex; align-items: center; justify-content: center; font-size: 0.9rem;
+    background: rgba(59, 130, 246, .12); color: var(--primary, #3b82f6); }
+.tpx-fcb-ic.is-ok { background: #dcfce7; color: #16a34a; }
+.tpx-fcb-ic.is-vide { background: #f1f5f9; color: #94a3b8; }
+[data-theme="dark"] .tpx-fcb-ic { background: rgba(96, 165, 250, .16); color: #93c5fd; }
+[data-theme="dark"] .tpx-fcb-ic.is-ok { background: rgba(34, 197, 94, .16); color: #4ade80; }
+[data-theme="dark"] .tpx-fcb-ic.is-vide { background: #334155; color: #94a3b8; }
+:where(html[data-theme="pastel"]) .tpx-fcb-ic.is-ok { background: #e2efe6; color: #5a9a70; }
+.tpx-fcb-tx { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tpx-fcb-t { font-size: 0.86rem; font-weight: 600; color: var(--gray-700, #374151); line-height: 1.3; }
+.tpx-fcb-s { font-size: 0.74rem; font-weight: 500; color: var(--gray-500, #6b7280); line-height: 1.3; }
+[data-theme="dark"] .tpx-fcb-t { color: #e2e8f0; }
+[data-theme="dark"] .tpx-fcb-s { color: #94a3b8; }
+.spe-flash-info-panel .fc-row-resume {
+    height: 24px; padding: 0 9px; box-sizing: border-box; border-radius: 6px;
+    display: inline-flex; align-items: center; gap: 4px; line-height: 1; }
 </style>
 <script id="tpx-fci-js">
 /* Import de flashcards (EDN et ECOS) depuis des fichiers texte, par matière / spécialité.
