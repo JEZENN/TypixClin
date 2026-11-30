@@ -55163,6 +55163,8 @@ window._flashEditOverlayClick = _flashEditOverlayClick;
   }
   function _flashDeleteCard() {
     if (!_flashFormCardId) return;
+    /* carte visible dans la liste : fenêtre fermée d'abord, la carte s'efface ensuite sous les yeux */
+    if (typeof window._tpxFcRetirer === 'function' && window._tpxFcRetirer(_flashFormCardId)) { _flashCloseEdit(); return; }
     deleteFlashCard(_flashFormCardId).then(function() {
       _flashAllCache = null;
       if (window._flashMarksDirty) window._flashMarksDirty();
@@ -76035,7 +76037,7 @@ body.tg-grid-on #page-items .filter-bar .config-resources-btn { grid-column: 1 /
         speId = speId || window.speErrCurrentId;
         var spe = matiere(speId); if (!spe) return;
         if (window.tpxPremiumLocked) { if (window.tpxPremiumNudge) window.tpxPremiumNudge(); return; }
-        if (!ov) construire();
+        if (!ov) { construire(); void ov.offsetWidth; }   /* première ouverture : état fermé posé avant is-on, la transition joue */
         ST = { speId: speId, spe: spe, fichiers: [], cartes: [], erreurs: [], doublons: 0, deja: null, etat: null, trop: false, ankiFc: null, images: 0, sep: { qr: 'auto', cs: 'auto' }, ui: { qr: 'auto', cs: 'auto', qrA: '', csA: '' } };
         document.getElementById('tpx-fci-st').textContent = spe.nom;
         document.getElementById('tpx-fci-ico').style.background = cfg(speId).color;   /* couleur de la matière, comme le cahier d'erreurs */
@@ -76110,7 +76112,8 @@ body.tg-grid-on #page-items .filter-bar .config-resources-btn { grid-column: 1 /
     /* une autre fenêtre par-dessus la liste (carte, import) : la sélection ne réagit pas au clavier */
     function couverte() { return !!document.querySelector('#flashEditOverlay.active, #tpx-fci.is-on, .flash-session-overlay.active'); }
     function saisie(t) { return !!(t && t.closest && t.closest('input, textarea, select, [contenteditable="true"], [contenteditable=""]')); }
-    function ouvrir(id) { vider(); if (typeof window._flashEditCard === 'function') window._flashEditCard(id); }
+    /* la sélection reste visible derrière la fenêtre ; la liste redessinée après l'enregistrement repart sans sélection */
+    function ouvrir(id) { if (typeof window._flashEditCard === 'function') window._flashEditCard(id); }
 
     function toast(msg, err) {
         var t = document.createElement('div');
@@ -76130,6 +76133,27 @@ body.tg-grid-on #page-items .filter-bar .config-resources-btn { grid-column: 1 /
             toast('Suppression impossible : vérifiez votre connexion puis réessayez.', true);
         });
     }
+
+    /* suppression depuis « Modifier la carte » : si la carte est visible dans la liste, la fenêtre se ferme,
+       la carte reste en surbrillance le temps du fondu, puis s'efface et la liste se resserre ; échec : elle revient avec un message */
+    window._tpxFcRetirer = function (id) {
+        if (typeof window._flashDeleteIds !== 'function' || id == null) return false;
+        var r = lignes().filter(function (x) { return x.getAttribute('data-fcid') === String(id); })[0];
+        if (!r || !r.getClientRects().length || !r.closest('#speFlashView_manage')) return false;
+        var calme = sobre();
+        seule(r);
+        try { r.scrollIntoView({ block: 'nearest' }); } catch (e) {}
+        setTimeout(function () {
+            if (r.isConnected) { r.classList.remove('is-sel'); if (!calme) { r.style.maxHeight = r.offsetHeight + 'px'; void r.offsetHeight; } r.classList.add('is-out'); }
+            setTimeout(function () {
+                window._flashDeleteIds([String(id)]).then(function () {}, function () {
+                    if (r.isConnected) { r.classList.remove('is-out'); r.style.maxHeight = ''; }
+                    toast('Suppression impossible : vérifiez votre connexion puis réessayez.', true);
+                });
+            }, calme ? 0 : 280);
+        }, calme ? 0 : 320);
+        return true;
+    };
 
     /* menu du clic droit (mêmes classes que celui du planning) */
     function fermerCtx() {
@@ -76182,7 +76206,7 @@ body.tg-grid-on #page-items .filter-bar .config-resources-btn { grid-column: 1 /
     /* clic ailleurs (hors cartes et menu) : sélection levée */
     document.addEventListener('mousedown', function (e) {
         var t = e.target; if (!t || !t.closest) return;
-        if (t.closest(LIGNE) || t.closest('.tpx-fcs-ctx')) return;
+        if (t.closest(LIGNE) || t.closest('.tpx-fcs-ctx') || couverte()) return;
         vider();
     }, true);
     document.addEventListener('contextmenu', function (e) {
