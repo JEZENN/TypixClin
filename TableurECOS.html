@@ -41099,6 +41099,7 @@ saveBtn.innerHTML =
                 if (front) front.innerHTML = card.recto;
                 if (back) back.innerHTML = card.verso;
             }
+            _flashRefreshSessChips(session.cards[session.idx]);
             _flashShowEditSaved();
         }
 }).catch(function(error) {
@@ -41335,6 +41336,31 @@ saveBtn.innerHTML =
     return meta.number != null ? String(meta.number) : (meta.title ? _escItemLabel(meta.title) : null);
   }
 
+  /* pastilles matière / item de la carte affichée, recalculées après une modification en session */
+  function _flashRefreshSessChips(card) {
+    var s = _flashSession; if (!s || !card) return;
+    var cfg = speCfg(card.speId);
+    var speHtml = '<i class="fas ' + cfg.icon + '"></i><span class="flash-spe-chip-short">' + plain(speShort(card.speId)) + '</span><span class="flash-spe-chip-name">' + plain(speName(card.speId)) + '</span>';
+    var txt = _flashSessionItemLabel(card);
+    if (s.mode === 'modal') {
+      var lab = document.getElementById('flashSessSpeLabel');
+      if (lab && lab.style.display !== 'none') { lab.style.background = cfg.color; lab.innerHTML = speHtml; }
+      var il = document.getElementById('flashSessItemLabel');
+      if (il) {
+        if (txt) { il.style.display = 'inline-flex'; il.textContent = txt; il.title = txt; }
+        else { il.style.display = 'none'; il.textContent = ''; il.removeAttribute('title'); }
+      }
+    }
+    var st = s.els && s.els.stage; if (!st) return;
+    var sc = st.querySelector('.flash-spe-chip');
+    if (!sc) return;
+    sc.style.background = cfg.color; sc.innerHTML = speHtml;
+    var ic = st.querySelector('.flash-item-chip');
+    if (txt) {
+      if (!ic) { ic = document.createElement('span'); ic.className = 'flash-item-chip'; sc.parentNode.insertBefore(ic, sc.nextSibling); }
+      ic.innerHTML = _escItemLabel(txt); ic.title = txt;
+    } else if (ic) ic.parentNode.removeChild(ic);
+  }
   function showFlashCard(index) {
     var s = _flashSession; if (!s) return;
     if (index >= s.cards.length) { showFlashEndScreen(s.results); return; }
@@ -65416,6 +65442,10 @@ html[data-theme="pastel"] #sdd-notes-overlay .notes-modal-header .notes-action-b
 .spe-flash-info-panel .fc-row-resume {
     height: 24px; padding: 0 9px; box-sizing: border-box; border-radius: 6px;
     display: inline-flex; align-items: center; gap: 4px; line-height: 1; }
+
+/* ───────── Fenêtre de modification d'une carte : Supprimer juste à gauche d'Enregistrer, à droite ───────── */
+#flashEditOverlay .flash-edit-footer { justify-content: flex-end; }
+#flashEditOverlay .flash-edit-footer .flash-form-del { margin-right: 0; margin-left: 0; }
 </style>
 <script id="tpx-fci-js">
 /* Import de flashcards (EDN et ECOS) depuis des fichiers texte, par matière / spécialité.
