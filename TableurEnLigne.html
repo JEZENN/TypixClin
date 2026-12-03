@@ -19124,6 +19124,9 @@ window.tpxRetirerSquelette = function (html) { return String(html == null ? '' :
 .flash-end-stat.fail     { background: rgba(153,27,27,0.12); color: var(--tpx-status-bad); }
 .flash-end-stat.hesitant { background: rgba(245,158,11,0.12); color: var(--tpx-status-mid); }
 .flash-end-stat.know     { background: rgba(21,128,61,0.12); color: var(--tpx-status-good); }
+.flash-end-stat.easy     { background: rgba(14,165,233,0.12); color: #0369a1; }
+[data-theme="dark"] .flash-end-stat.easy { background: rgba(14,165,233,0.16); color: #7dd3fc; }
+:where(html[data-theme="pastel"]) .flash-end-stat.easy { background: rgba(107,160,199,0.12); color: #3f7fa8; }
 .flash-end-stat b { font-size: 1rem; }
 .flash-end-actions { display: flex; gap: 0.6rem; justify-content: center; flex-wrap: wrap; }
 .flash-redo-btn {
@@ -20880,6 +20883,11 @@ body.tours-compact #sort-specialty-dropdown .custom-select-option[data-value="ti
             </div>
         </div>
         
+        <div class="modal-section" id="tour-section-qcm">
+            <div class="modal-label">QCM</div>
+            <label class="tpx-qcm-row" for="tour-qcm"><input type="checkbox" id="tour-qcm"><i class="fas fa-list-check" aria-hidden="true"></i><span>QCM fait</span></label>
+        </div>
+
         </div><!-- /.confidence-modal-body -->
         <!-- PIED FIXE : boutons valider / supprimer HORS du corps défilant, toujours visibles sans faire défiler -->
         <div class="confidence-modal-footer">
@@ -21542,6 +21550,42 @@ body.tours-compact #sort-specialty-dropdown .custom-select-option[data-value="ti
                         <div class="settings-explain-txt">
                             <strong>14 tours</strong>
                             <span>Pour les items nécessitant plus de révisions — une flèche à côté de T8 permet de naviguer entre les deux pages de tours.</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Réglage 5 : case « QCM fait » du tour -->
+            <div class="settings-card" data-setting="tour-qcm">
+                <div class="settings-card-head">
+                    <div class="settings-card-icon tours"><i class="fas fa-list-check"></i></div>
+                    <div class="settings-card-titles">
+                        <div class="settings-card-title">QCM fait</div>
+                        <div class="settings-card-sub">Une case dans « Enregistrer un tour » pour noter que vous avez aussi fait des QCM sur l’item.</div>
+                    </div>
+                </div>
+
+                <div class="settings-switch-row">
+                    <button type="button" id="tpx-qcm-switch" class="seg-switch settings-seg" role="switch" aria-checked="true" aria-label="Case « QCM fait »">
+                        <span class="seg-thumb"></span>
+                        <span class="seg-opt seg-opt-left active" data-qcm="on"><i class="fas fa-eye"></i>Affichée</span>
+                        <span class="seg-opt seg-opt-right" data-qcm="off"><i class="fas fa-eye-slash"></i>Retirée</span>
+                    </button>
+                </div>
+
+                <div class="settings-explain">
+                    <div class="settings-explain-row is-active" data-mode="on">
+                        <span class="settings-explain-ico"><i class="fas fa-list-check"></i></span>
+                        <div class="settings-explain-txt">
+                            <strong>Affichée</strong>
+                            <span>La case « QCM fait » apparaît sous le support (affichage Détaillé) ; un petit Q en haut à droite du tour rappelle les tours où vous l’avez cochée.</span>
+                        </div>
+                    </div>
+                    <div class="settings-explain-row" data-mode="off">
+                        <span class="settings-explain-ico"><i class="fas fa-eye-slash"></i></span>
+                        <div class="settings-explain-txt">
+                            <strong>Retirée</strong>
+                            <span>La case et les Q disparaissent. Ce que vous aviez coché est conservé et revient si vous l’affichez de nouveau.</span>
                         </div>
                     </div>
                 </div>
@@ -25040,6 +25084,10 @@ async function updateUserUI(user) {
             if (typeof window._checkToursViewMode === 'function') {
                 window._checkToursViewMode();
             }
+            // ── Charger le réglage de la case « QCM fait » ──
+            if (typeof window._checkTourQcmLine === 'function') {
+                window._checkTourQcmLine();
+            }
             // ── Charger le barème de confiance (5 / 10) ──
             if (typeof window._checkConfidenceScale === 'function') {
                 window._checkConfidenceScale();
@@ -27476,6 +27524,7 @@ function _tpxMergeTourItem(serverItem, localItem) {
     var sD = serverItem.tourDates || [], lD = localItem.tourDates || [];
     var sDur = serverItem.tourDurations || [], lDur = localItem.tourDurations || [];
     var sSup = serverItem.tourSupports || [], lSup = localItem.tourSupports || [];
+    var sQ = serverItem.tourQcm || [], lQ = localItem.tourQcm || [], mQ = [];
     var len = Math.max(sT.length, lT.length, 8);
     var mTours = [], mDates = [], mDur = [], mSup = [];
     for (var i = 0; i < len; i++) {
@@ -27491,11 +27540,13 @@ function _tpxMergeTourItem(serverItem, localItem) {
         mDates[i] = useServer ? (sD[i] || null) : (lD[i] || null);
         mDur[i]   = useServer ? (sDur[i] != null ? sDur[i] : null) : (lDur[i] != null ? lDur[i] : null);
         mSup[i]   = useServer ? (sSup[i] != null ? sSup[i] : null) : (lSup[i] != null ? lSup[i] : null);
+        mQ[i]     = useServer ? (sQ[i] === true ? true : null) : (lQ[i] === true ? true : null);
     }
     out.tours = mTours;
     out.tourDates = mDates;
     out.tourDurations = mDur;
     out.tourSupports = mSup;
+    if (sQ.length || lQ.length) out.tourQcm = mQ;   // case « QCM fait » : celle du tour retenu
     // resources : union simple, cet onglet a priorité en cas de clé commune
     out.resources = Object.assign({}, serverItem.resources || {}, localItem.resources || {});
     return out;
@@ -30475,7 +30526,7 @@ function tpxQuickTour(sId, fcOrList, idx, conf) {   /* « + » puis niveau de co
         if (!d.tourDates) d.tourDates = [null,null,null,null,null,null,null,null];
         if (!d.tourDurations) d.tourDurations = [null,null,null,null,null,null,null,null];
         if (!d.tourSupports) d.tourSupports = [null,null,null,null,null,null,null,null];
-        d.tours[i] = conf; d.tourDates[i] = _iso; d.tourDurations[i] = null; d.tourSupports[i] = null; d.lastRevision = _iso; d.lastTourAt = _at; _done++;
+        d.tours[i] = conf; d.tourDates[i] = _iso; d.tourDurations[i] = null; d.tourSupports[i] = null; if (window.tpxQcmSet) window.tpxQcmSet(d, i, false); d.lastRevision = _iso; d.lastTourAt = _at; _done++;
     });
     if (!_done) return false;
     debouncedSave();
@@ -30505,8 +30556,8 @@ function renderItemsTable() {
                     const d = getItemData(sId, x.fc); if (!d || !d.tours) return;
                     let i = -1; for (let k = d.tours.length - 1; k >= 0; k--) if (d.tours[k] != null) { i = k; break; }   /* dernier tour réellement rempli, comme le mode Compact */
                     if (i < 0) return;
-                    _snaps.push({ fc: x.fc, idx: i, t: d.tours[i], d: d.tourDates[i] || null, du: (d.tourDurations && d.tourDurations[i] != null) ? d.tourDurations[i] : null, su: (d.tourSupports && d.tourSupports[i] != null) ? d.tourSupports[i] : null, lr: d.lastRevision || null });
-                    d.tours[i] = null; d.tourDates[i] = null; if (d.tourDurations) d.tourDurations[i] = null; if (d.tourSupports) d.tourSupports[i] = null;
+                    _snaps.push({ fc: x.fc, idx: i, t: d.tours[i], d: d.tourDates[i] || null, du: (d.tourDurations && d.tourDurations[i] != null) ? d.tourDurations[i] : null, su: (d.tourSupports && d.tourSupports[i] != null) ? d.tourSupports[i] : null, q: !!(d.tourQcm && d.tourQcm[i] === true), lr: d.lastRevision || null });
+                    d.tours[i] = null; d.tourDates[i] = null; if (d.tourDurations) d.tourDurations[i] = null; if (d.tourSupports) d.tourSupports[i] = null; if (window.tpxQcmSet) window.tpxQcmSet(d, i, false);
                     let _best = null; (d.tourDates || []).forEach(function (y) { const t = y ? Date.parse(y) : NaN; if (!isNaN(t) && (!_best || t > _best.t)) _best = { s: y, t: t }; }); d.lastRevision = _best ? _best.s : null;   /* date la plus récente restante (comme le mode Compact) */
                 });
                 if (!_snaps.length) return null;
@@ -30519,7 +30570,7 @@ function renderItemsTable() {
                 const d = getItemData(sId, fc); if (!d || d.tours[idx] != null || (idx > 0 && d.tours[idx - 1] == null)) return false;
                 if (!d.tourDurations) d.tourDurations = [null,null,null,null,null,null,null,null];
                 if (!d.tourSupports) d.tourSupports = [null,null,null,null,null,null,null,null];
-                d.tours[idx] = snap.t; d.tourDates[idx] = snap.d; d.tourDurations[idx] = snap.du; d.tourSupports[idx] = snap.su; d.lastRevision = snap.lr;
+                d.tours[idx] = snap.t; d.tourDates[idx] = snap.d; d.tourDurations[idx] = snap.du; d.tourSupports[idx] = snap.su; if (window.tpxQcmSet) window.tpxQcmSet(d, idx, !!snap.q); d.lastRevision = snap.lr;
                 debouncedSave();
                 if (typeof renderAll === 'function') renderAll(); else renderItemsTable();
                 return true;
@@ -30829,10 +30880,10 @@ const matchSpec = selectedSpecialties.length === 0 || selectedSpecialties.includ
             }
 
             if (isEditable) {
-                return '<div class="tour-badge-wrapper"><span class="tour-badge ' + (c ? 'c' + c : '') + '" data-specialty="' + safeSpecAttr + '" data-fc="' + safeFcAttr + '" data-tour="' + i + '" onclick="openConfidenceModal(this)">T' + (i + 1) + '</span>' + info + dateHtml + '</div>';
+                return '<div class="tour-badge-wrapper"><span class="tour-badge ' + (c ? 'c' + c : '') + '" data-specialty="' + safeSpecAttr + '" data-fc="' + safeFcAttr + '" data-tour="' + i + '" onclick="openConfidenceModal(this)">T' + (i + 1) + (window.tpxQcmMark ? window.tpxQcmMark(d, i, c) : '') + '</span>' + info + dateHtml + '</div>';
             }
 
-            return '<div class="tour-badge-wrapper"><span class="tour-badge ' + (c ? 'c' + c : '') + '" style="cursor: default;">T' + (i + 1) + '</span>' + info + dateHtml + '</div>';
+            return '<div class="tour-badge-wrapper"><span class="tour-badge ' + (c ? 'c' + c : '') + '" style="cursor: default;">T' + (i + 1) + (window.tpxQcmMark ? window.tpxQcmMark(d, i, c) : '') + '</span>' + info + dateHtml + '</div>';
         }).join('');
         const days = item.daysSince;
         let daysBadge = '<span class="days-badge never">—</span>';
@@ -31527,6 +31578,7 @@ if (item) {
     selectedSupport = (d.tourSupports && d.tourSupports[tourIndex] != null) ? d.tourSupports[tourIndex] : null;
     // CATALOGUES : boutons régénérés depuis le catalogue courant.
     try { tpxRenderSupportButtons(selectedSupport); } catch (e) { console.warn('[TPXCat] supports', e); }
+    if (window.tpxQcmOpen) window.tpxQcmOpen(d, tourIndex);
 
     // Reset UI
     document.querySelectorAll('.confidence-btn').forEach(b => { b.classList.remove('selected', 'current'); if (b.getAttribute('data-tpx-tip') === 'Niveau du dernier tour') b.removeAttribute('data-tpx-tip'); });
@@ -31623,6 +31675,7 @@ if (selectedConfidence) {
         if (secDate) secDate.style.display = disp;
         if (secDur)  secDur.style.display  = disp;
         if (secSup)  secSup.style.display  = disp;
+        if (window.tpxQcmShow) window.tpxQcmShow(_compactCtx);
         var content = confidenceModal.querySelector('.confidence-modal-content');
         if (content) content.classList.toggle('is-compact-tour', _compactCtx);
     })();
@@ -31679,7 +31732,7 @@ window.tpxRenderConfidenceButtons = function () {
     }
     if (keptCurrent != null) {
         var _nc = box.querySelector('.confidence-btn[data-confidence="' + keptCurrent + '"]');
-        if (_nc) _nc.classList.add('current');
+        if (_nc) { _nc.classList.add('current'); _nc.setAttribute('data-tpx-tip', 'Niveau du dernier tour'); }
     }
     if (keptSelected != null) {
         var _ns = box.querySelector('.confidence-btn[data-confidence="' + keptSelected + '"]');
@@ -31829,6 +31882,7 @@ document.getElementById('btn-save-tour')?.addEventListener('click', function() {
     
     // Jamais `undefined` (refusé par Firestore) : voir BUGFIX à l'ouverture de la modale.
     d.tourSupports[tourIndex] = (selectedSupport === undefined) ? null : selectedSupport;
+    if (window.tpxQcmSave) window.tpxQcmSave(d, tourIndex, _tpxTourIsNew);
     d.lastRevision = selectedDate;
     d.lastTourAt = Date.now();   // heure exacte du dernier tour enregistré (vue « Par item » : départage des tours d'un même jour)
     
@@ -31883,6 +31937,7 @@ document.getElementById('btn-reset-tour')?.addEventListener('click', function() 
     d.tourDates[tourIndex] = null;
     if (d.tourDurations) d.tourDurations[tourIndex] = null;
     if (d.tourSupports) d.tourSupports[tourIndex] = null;
+    if (window.tpxQcmSet) window.tpxQcmSet(d, tourIndex, false);
 
     const remainingDates = d.tourDates.filter(x => x);
     d.lastRevision = remainingDates.length > 0 ? remainingDates[remainingDates.length - 1] : null;
@@ -39952,6 +40007,19 @@ body.tc-kb-open-phone .flash-expand-btn {
 
             <!-- ══════════════ DÉCEMBRE 2026 ══════════════ -->
             <span class="whats-new-version-tag"><i class="fas fa-tag"></i> Mise à jour — Décembre 2026</span>
+
+            <div class="whats-new-section">
+                <div class="whats-new-section-icon green">
+                    <i class="fas fa-list-check"></i>
+                </div>
+                <div class="whats-new-section-text">
+                    <h4>Tours : notez aussi vos QCM</h4>
+                    <p>
+                        Dans <strong>Enregistrer un tour</strong> (affichage Détaillé, aussi depuis le planning), cochez <strong>QCM fait</strong> :
+                        un petit <strong>Q</strong> s’affiche en haut à droite du tour. Pas utile pour vous ? Retirez la case dans <strong>Paramètres → Mes tours</strong>.
+                    </p>
+                </div>
+            </div>
 
             <div class="whats-new-section">
                 <div class="whats-new-section-icon blue">
@@ -51347,9 +51415,9 @@ window._applyItemPriority = function(priority, specialtyId, fc) {
     // v10 -> v11 — entrée « Sessions de travail » ajoutée en tête d'Octobre 2026.
     // v11 -> v12 — section « Novembre 2026 » (vue Par item, flashcards personnalisables) ajoutée en tête, Octobre passe dans les mises à jour précédentes.
     // v12 -> v14 — entrées « Planning : la vue Semaine » et « Flashcards : importez vos cartes » en tête de Novembre 2026.
-    // v14 -> v15 — section « Décembre 2026 » (liste des items dans « Nouveau créneau »).
-    var FS_FIELD      = 'whatsNewSeen_v15';
-    var LS_KEY        = 'whatsNew_seen_v15';
+    // v15 -> v16 — « Tours : notez aussi vos QCM » en tête de Décembre 2026.
+    var FS_FIELD      = 'whatsNewSeen_v16';
+    var LS_KEY        = 'whatsNew_seen_v16';
     var _seenResolved = false; // évite de re-montrer la pastille après résolution
 
     /* ── Animations ── */
@@ -52716,6 +52784,7 @@ window._applyItemPriority = function(priority, specialtyId, fc) {
     d.tourDates[idx] = iso;
     d.tourDurations[idx] = null;            // pas de temps en vue compacte
     d.tourSupports[idx] = null;             // pas de support en vue compacte
+    if (window.tpxQcmSet) window.tpxQcmSet(d, idx, false);
     d.lastRevision = iso;
     d.lastTourAt = Date.now();              // heure exacte du dernier tour (vue « Par item »)
     delete window._compactConf[key];        // nettoyage (legacy)
@@ -52767,6 +52836,7 @@ window._applyItemPriority = function(priority, specialtyId, fc) {
     if (d.tourDates) d.tourDates[idx] = null;
     if (d.tourDurations) d.tourDurations[idx] = null;
     if (d.tourSupports) d.tourSupports[idx] = null;
+    if (window.tpxQcmSet) window.tpxQcmSet(d, idx, false);
     // 🛡️ Recalcule lastRevision STRICTEMENT depuis les tourDates restantes :
     // on ne s'appuie surtout pas sur l'ancien d.lastRevision en fallback,
     // sinon la suppression du dernier tour laisserait l'ancienne date affichée.
@@ -55473,6 +55543,7 @@ window._flashEditOverlayClick = _flashEditOverlayClick;
     if (e.counter) e.counter.textContent='Terminé';
     if (!e.stage) return;
     var nf=results.fail.length, nh=results.hesitant.length, nk=results.know.length, total=nf+nh+nk;
+    var ne=(results.easy||[]).length, avecFacile=!!(s._fcEasy||ne); nk-=ne;   /* « Sues » sans les « Faciles », comptées à part */
     e.stage.innerHTML =
       '<div class="flash-end">' +
         '<div class="flash-end-icon"><i class="fas fa-circle-check"></i></div>' +
@@ -55482,6 +55553,7 @@ window._flashEditOverlayClick = _flashEditOverlayClick;
           '<div class="flash-end-stat fail"><span>🔴 Ratées</span><b>' + nf + '</b></div>' +
           '<div class="flash-end-stat hesitant"><span>🟠 Hésitantes</span><b>' + nh + '</b></div>' +
           '<div class="flash-end-stat know"><span>🟢 Sues</span><b>' + nk + '</b></div>' +
+          (avecFacile ? '<div class="flash-end-stat easy"><span>🔵 Faciles</span><b>' + ne + '</b></div>' : '') +
         '</div>' +
         '<div class="flash-end-actions">' +
           (nf ? '<button class="flash-redo-btn" onclick="window._flashRedoFailed()"><i class="fas fa-rotate-left"></i> Refaire les ratées (' + nf + ')</button>' : '') +
@@ -73120,7 +73192,7 @@ html[data-theme="pastel"] body #pdd-status-grid .pdd-status-card[data-status="au
   }
   function onEval(s, card, rating) {
     if (!s._fcSeen) s._fcSeen = [];
-    if (s._fcSeen.indexOf(card) < 0) { s._fcSeen.push(card); var k = rating === 'easy' ? 'know' : rating; if (s.results[k]) s.results[k].push(card); }
+    if (s._fcSeen.indexOf(card) < 0) { s._fcSeen.push(card); var k = rating === 'easy' ? 'know' : rating; if (s.results[k]) s.results[k].push(card); if (rating === 'easy') (s.results.easy || (s.results.easy = [])).push(card); }
     if (S.mode === 'simple') { if (rating === 'fail') setTimeout(function () { card.lapses = num(card.lapses, 0) + 1; }, 0); return; }
     var x = compute(card, rating); if (!x) return;
     if (!card.lastReview) bumpNew();
@@ -73232,6 +73304,7 @@ html[data-theme="pastel"] body #pdd-status-grid .pdd-status-card[data-status="au
         }
       });
       var btns = stage.querySelector('.flash-eval-btns');
+      if (btns && S.mode !== 'simple' && S.easy && s) s._fcEasy = true;
       if (btns && S.mode !== 'simple' && S.easy && !btns.querySelector('.easy')) {
         btns.insertAdjacentHTML('beforeend', '<button class="flash-eval-btn easy" onclick="window._flashEval(\'easy\')">🔵 Facile<span class="flash-eval-btn-sub">' + esc(label(card, 'easy')) + '</span></button>');
       }
@@ -74706,7 +74779,7 @@ body.tg-grid-on #page-items .filter-bar .config-resources-btn { grid-column: 1 /
     function title(c) { var t = c.querySelector('.settings-card-title'); return t ? t.textContent.trim() : ''; }
     /* rubriques regroupées dans le sommaire (par id ou par titre) ; un groupe ne s'applique que s'il réunit au moins deux réglages */
     var GROUPS = { 'tpx-theme-settings': 'grp-apparence', 'tpx-font-settings': 'grp-apparence' };
-    var TGROUPS = { 'Affichage des tours': 'grp-tours', 'Barème par défaut': 'grp-tours', 'Nombre de tours': 'grp-tours' };
+    var TGROUPS = { 'Affichage des tours': 'grp-tours', 'Barème par défaut': 'grp-tours', 'Nombre de tours': 'grp-tours', 'QCM fait': 'grp-tours' };
     var GLABEL = { 'grp-apparence': 'Thème et police', 'grp-tours': 'Mes tours' }, liveG = {};
     function groupOf(c) { return GROUPS[c.id] || TGROUPS[title(c)] || null; }
     function keyOf(c) { var g = groupOf(c); return g && liveG[g] ? g : (c.id || title(c)); }
@@ -76360,6 +76433,179 @@ body.tg-grid-on #page-items .filter-bar .config-resources-btn { grid-column: 1 /
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
     setTimeout(init, 3000);   /* fenêtres et fonctions définies après le chargement */
     setInterval(suivre, 15000);
+})();
+</script>
+<style id="tpx-qcm-css">
+/* Tours : case « QCM fait » (fenêtre « Enregistrer un tour ») et repère « Q » en haut à droite du tour */
+#confidence-modal .tpx-qcm-row { display: flex; align-items: center; gap: 0.6rem; width: 100%; box-sizing: border-box; padding: 0.55rem 0.75rem; border: 2px solid var(--gray-200); border-radius: var(--border-radius-md); background: var(--white); color: var(--gray-600); font-size: 0.85rem; font-weight: 600; cursor: pointer; user-select: none; -webkit-user-select: none; transition: border-color var(--transition-fast), background-color var(--transition-fast), color var(--transition-fast); }
+#confidence-modal .tpx-qcm-row:hover { border-color: #3b82f6; color: #3b82f6; }
+#confidence-modal .tpx-qcm-row:has(input:checked) { border-color: #3b82f6; background: rgba(59, 130, 246, 0.08); color: #1d4ed8; }
+#confidence-modal .tpx-qcm-row i { font-size: 0.85rem; }
+#confidence-modal .tpx-qcm-row input { -webkit-appearance: none; appearance: none; flex: 0 0 auto; width: 20px; height: 20px; margin: 0; padding: 0; box-sizing: border-box; border-radius: 6px !important; border: 2px solid var(--gray-300) !important; background: var(--white) !important; cursor: pointer; display: inline-grid; place-content: center; transition: background-color var(--transition-fast), border-color var(--transition-fast); }
+#confidence-modal .tpx-qcm-row input::after { content: ''; width: 10px; height: 6px; border: solid #fff; border-width: 0 0 2.5px 2.5px; transform: translateY(-1px) rotate(-45deg); opacity: 0; }
+#confidence-modal .tpx-qcm-row input:checked { background: #3b82f6 !important; border-color: #3b82f6 !important; }
+#confidence-modal .tpx-qcm-row input:checked::after { opacity: 1; }
+#confidence-modal .tpx-qcm-row input:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; }
+[data-theme="dark"] #confidence-modal .tpx-qcm-row:has(input:checked) { background: rgba(59, 130, 246, 0.16); color: #93c5fd; }
+[data-theme="dark"] #confidence-modal .tpx-qcm-row:hover { color: #93c5fd; }
+:where(html[data-theme="pastel"]) #confidence-modal .tpx-qcm-row:has(input:checked) { border-color: #6b8cc7; background: rgba(107, 140, 199, 0.1); color: #4a6aa5; }
+:where(html[data-theme="pastel"]) #confidence-modal .tpx-qcm-row input:checked { background: #6b8cc7 !important; border-color: #6b8cc7 !important; }
+
+/* repère « Q » : coin supérieur droit de la case du tour */
+.tour-badge:has(> .tpx-qcm-mk) { position: relative; overflow: visible; }
+/* survol / appui : le tour grossit (transform = calque à part) ; il passe devant ses voisins pour que son Q ne glisse pas sous le tour suivant */
+.tour-badge:has(> .tpx-qcm-mk):hover, .tour-badge:has(> .tpx-qcm-mk):active, .tour-badge:has(> .tpx-qcm-mk):focus-visible { z-index: 7; }   /* au-dessus aussi de l’animation du tour tout juste enregistré (z-index 6) */
+.tpx-qcm-mk { position: absolute; top: -7px; right: -7px; z-index: 2; width: 16px; height: 16px; box-sizing: border-box; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: #2563eb; color: #fff; border: 2px solid #fff; font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif; font-size: 9px; font-weight: 700; line-height: 1; letter-spacing: 0; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.3); pointer-events: auto; }
+[data-theme="dark"] .tpx-qcm-mk { background: #3b82f6; border-color: #0f172a; }
+:where(html[data-theme="pastel"]) .tpx-qcm-mk { background: #6b8cc7; border-color: #fffdf8; }
+@media (max-width: 480px) { .tpx-qcm-mk { top: -6px; right: -6px; width: 14px; height: 14px; font-size: 8px; border-width: 1.5px; } }
+@media (prefers-reduced-motion: reduce) { #confidence-modal .tpx-qcm-row, #confidence-modal .tpx-qcm-row input { transition: none; } }
+
+/* fenêtre « Enregistrer / Modifier un tour » plus resserrée : la partie QCM se voit sans défiler */
+#confidence-modal .confidence-modal-body { padding-top: 1rem; }
+#confidence-modal .tour-context-card { margin-bottom: 0.85rem; }
+#confidence-modal .modal-section { margin-bottom: 0.85rem; }
+#confidence-modal .modal-section .modal-label { margin-bottom: 0.35rem; }
+#confidence-modal #tour-section-qcm { margin-bottom: 0.85rem; }
+/* écran peu haut (ordinateur portable) : champs un peu plus compacts */
+@media screen and (max-height: 820px) and (min-height: 451px) {
+    #confidence-modal .confidence-modal-body { padding-top: 0.75rem; }
+    #confidence-modal .tour-context-card { margin-bottom: 0.6rem; padding-top: 0.45rem; padding-bottom: 0.45rem; }
+    #confidence-modal .modal-section { margin-bottom: 0.6rem; }
+    #confidence-modal .modal-section .modal-label { margin-bottom: 0.25rem; }
+    #confidence-modal #tour-date { padding-top: 0.45rem; padding-bottom: 0.45rem; }
+    #confidence-modal .duration-input-wrapper { padding-top: 0.35rem; padding-bottom: 0.35rem; }
+    #confidence-modal .duration-input { padding-top: 0.3rem; padding-bottom: 0.3rem; }
+    #confidence-modal .support-buttons { gap: 0.4rem; }
+    #confidence-modal .support-btn { padding-top: 0.38rem; padding-bottom: 0.38rem; }
+    #confidence-modal #confidence-buttons[data-conf-scale="10"] .confidence-btn { width: 38px; height: 38px; }
+    #confidence-modal #confidence-buttons[data-conf-scale="10"], #confidence-modal #confidence-buttons[data-conf-scale="10"] .confidence-buttons-row { gap: 0.4rem; }
+    #confidence-modal .tpx-qcm-row { padding-top: 0.45rem; padding-bottom: 0.45rem; }
+    #confidence-modal #tour-section-qcm { margin-bottom: 0.6rem; }
+    #confidence-modal .confidence-modal-footer { padding-top: 0.6rem; padding-bottom: 0.9rem; }
+}
+</style>
+<script id="tpx-qcm-js">
+/* Tours : case « QCM fait » dans « Enregistrer un tour » (affichage Détaillé) et repère « Q » en haut à droite du tour.
+   Donnée : userData.items[clé].tourQcm[i] = true (sinon null), à côté de tourSupports ; champ créé seulement au premier tour coché.
+   Réglage : users/{uid}.tourQcmLine (false = case et repères retirés ; absent = affichés), copie locale pour l'affichage immédiat. */
+(function () {
+    'use strict';
+    var runtime = null;
+    function uid() { try { return (window.currentUser && window.currentUser.uid) || 'anon'; } catch (e) { return 'anon'; } }
+    function cle() { return 'tourQcmLine__' + uid(); }
+    var runtimeUid = null;
+    function actif() {
+        if (runtimeUid !== uid()) runtime = null;   /* autre compte dans cet onglet : réglage relu */
+        if (runtime === true || runtime === false) return runtime;
+        try { var v = localStorage.getItem(cle()); if (v === '0') return false; if (v === '1') return true; } catch (e) {}
+        return true;
+    }
+    function poser(v) { runtime = !!v; runtimeUid = uid(); try { localStorage.setItem(cle(), v ? '1' : '0'); } catch (e) {} }
+    window.tpxQcmActif = actif;
+
+    /* ── données ── */
+    /* ne lève jamais d'erreur : appelée au milieu de l'enregistrement d'un tour, qu'elle ne doit pas interrompre */
+    function ecrire(d, i, v) {
+        try {
+            if (!d || i == null || i < 0) return;
+            if (d.tourQcm != null && !Array.isArray(d.tourQcm)) d.tourQcm = null;   /* valeur inattendue : repart d'un tableau propre */
+            if (!v && !Array.isArray(d.tourQcm)) return;   /* rien à effacer : le champ n'est pas créé */
+            if (!Array.isArray(d.tourQcm)) d.tourQcm = [null, null, null, null, null, null, null, null];
+            for (var k = 0; k < d.tourQcm.length; k++) if (d.tourQcm[k] !== true) d.tourQcm[k] = null;   /* jamais undefined (refusé par Firestore) */
+            while (d.tourQcm.length <= i) d.tourQcm.push(null);
+            d.tourQcm[i] = v ? true : null;
+        } catch (e) { console.warn('[QCM fait]', e); }
+    }
+    window.tpxQcmSet = ecrire;
+    function fait(d, i) { return !!(d && Array.isArray(d.tourQcm) && d.tourQcm[i] === true && Array.isArray(d.tours) && d.tours[i] != null); }
+
+    /* ── repère sur la case du tour (tableau, affichage Détaillé) ── */
+    window.tpxQcmMark = function (d, i, c) {
+        if (c == null || !actif() || !fait(d, i)) return '';
+        return '<span class="tpx-qcm-mk" data-tpx-tip="QCM fait" role="img" aria-label="QCM fait">Q</span>';
+    };
+
+    /* ── fenêtre « Enregistrer un tour » ── */
+    var visible = false;
+    function caseQcm() { return document.getElementById('tour-qcm'); }
+    window.tpxQcmOpen = function (d, i) {
+        var b = caseQcm(); if (b) b.checked = fait(d, i);
+    };
+    window.tpxQcmShow = function (compact) {
+        var s = document.getElementById('tour-section-qcm');
+        visible = !compact && actif();
+        if (s) s.style.display = visible ? '' : 'none';
+    };
+    window.tpxQcmSave = function (d, i, nouveau) {
+        try {
+            var b = caseQcm();
+            if (visible && b) ecrire(d, i, b.checked);
+            else if (nouveau) ecrire(d, i, false);   /* case masquée : un nouveau tour ne garde jamais un ancien repère */
+        } catch (e) { console.warn('[QCM fait]', e); }
+    };
+
+    /* ── Paramètres → Mes tours ── */
+    function majUI(instant) {
+        var on = actif();
+        var sw = document.getElementById('tpx-qcm-switch');
+        if (sw) {
+            sw.classList.toggle('on', !on);
+            sw.setAttribute('aria-checked', on ? 'true' : 'false');
+            var l = sw.querySelector('.seg-opt-left'), r = sw.querySelector('.seg-opt-right');
+            if (l) l.classList.toggle('active', on);
+            if (r) r.classList.toggle('active', !on);
+            if (window._positionSegThumb) window._positionSegThumb(sw, !!instant);
+        }
+        document.querySelectorAll('#settings-modal-overlay .settings-card[data-setting="tour-qcm"] .settings-explain-row')
+            .forEach(function (row) { row.classList.toggle('is-active', row.getAttribute('data-mode') === (on ? 'on' : 'off')); });
+    }
+    function redessiner() {
+        try { var r = (typeof renderItemsTable === 'function') ? renderItemsTable : window.renderItemsTable; if (typeof r === 'function') r(); } catch (e) {}
+    }
+    function enregistrer(v) {
+        try {
+            var user = window.currentUser; if (!user) return;
+            var _db = window._fsDb, _doc = window._fsDoc, _upd = window._fsUpdateDoc, _set = window._fsSetDoc;
+            if (!_db || !_doc) return;
+            var ref = _doc(_db, 'users', user.uid), patch = { tourQcmLine: !!v };
+            if (_upd) _upd(ref, patch).catch(function () { if (_set) _set(ref, patch, { merge: true }).catch(function () {}); });
+            else if (_set) _set(ref, patch, { merge: true }).catch(function () {});
+        } catch (e) {}
+    }
+    function appliquer(v) {
+        if (v !== true && v !== false) return;
+        var avant = actif();
+        poser(v);
+        if (avant !== v) { majUI(true); redessiner(); }
+    }
+    /* à la connexion : réglage du compte (choisi éventuellement sur un autre appareil) */
+    window._checkTourQcmLine = async function () {
+        try {
+            var user = window.currentUser; if (!user) return;
+            var _db = window._fsDb, _doc = window._fsDoc, _get = window._fsGetDoc;
+            if (!_db || !_doc || !_get) return;
+            var snap = await _get(_doc(_db, 'users', user.uid));
+            appliquer(snap.exists() ? snap.data().tourQcmLine : undefined);
+        } catch (e) {}
+    };
+    function brancher() {
+        var sw = document.getElementById('tpx-qcm-switch');
+        if (!sw || sw._tpxQcm) return;
+        sw._tpxQcm = true;
+        sw.addEventListener('click', function (e) {
+            var opt = e.target.closest && e.target.closest('.seg-opt');
+            var v = opt ? opt.getAttribute('data-qcm') === 'on' : !actif();
+            if (v === actif()) { majUI(); return; }
+            poser(v); majUI(); enregistrer(v); redessiner();
+        });
+        /* pouce placé dès que la rubrique devient visible (elle est mesurée à 0 tant qu'elle est masquée) */
+        if (window.ResizeObserver) { var ro = new ResizeObserver(function () { if (sw.offsetWidth) majUI(true); }); ro.observe(sw); }
+        majUI(true);
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', brancher); else brancher();
+    var ov = document.getElementById('settings-modal-overlay');
+    if (ov && window.MutationObserver) new MutationObserver(function () { if (ov.classList.contains('active')) { brancher(); majUI(true); } }).observe(ov, { attributes: true, attributeFilter: ['class'] });
 })();
 </script>
 <style id="tpx-wk-css">
