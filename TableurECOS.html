@@ -67502,6 +67502,7 @@ html body .pdd-chip.pdd-spec-btn.tpx-pdd-open .pdd-spec-pill { background: #fff 
 /* clavier ouvert (tablette) : fenêtre calée en haut de la zone visible, son contenu défile */
 #tpx-wk-ov.is-clavier { align-items: flex-start; padding: .5rem; }
 #tpx-wk-ov.is-clavier .tpx-wk-dlg { max-height: 100%; }
+#tpx-wk-ov.is-clavier .tpx-wk-sug { overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 </style>
 <script id="tpx-wk-js">
 /* ═══════════ PLANNING : VUE SEMAINE ═══════════
@@ -68924,7 +68925,7 @@ html body .pdd-chip.pdd-spec-btn.tpx-pdd-open .pdd-spec-pill { background: #fff 
         var on = !!vv && ov.classList.contains('active') && tablette() && (window.innerHeight - vv.height) > 120;
         ov.classList.toggle('is-clavier', on);
         if (on) { ov.style.top = Math.max(0, vv.offsetTop) + 'px'; ov.style.height = vv.height + 'px'; ov.style.bottom = 'auto'; montrerSaisie(); }
-        else if (ov.style.height) { ov.style.top = ''; ov.style.height = ''; ov.style.bottom = ''; }
+        else if (ov.style.height) { ov.style.top = ''; ov.style.height = ''; ov.style.bottom = ''; var sg = document.getElementById('tpx-wk-sug'); if (sg) sg.style.maxHeight = ''; }
     }
     /* champ actif (et, pour le titre, ses suggestions) ramené dans la partie visible de la zone qui défile */
     function montrerSaisie() {
@@ -68938,6 +68939,8 @@ html body .pdd-chip.pdd-spec-btn.tpx-pdd-open .pdd-spec-pill { background: #fff 
         if (b.bottom > z.bottom - 8) d = Math.min(b.bottom - z.bottom + 8, h.top - z.top - 8);   /* jamais au point de cacher le champ */
         else if (h.top < z.top + 8) d = h.top - z.top - 8;
         if (d) zone.scrollTop += d;
+        /* liste plus haute que la place restante sous le titre : hauteur bornée, elle défile elle-même */
+        if (bas === box) { var sugMax = Math.floor(zone.getBoundingClientRect().bottom - 8 - box.getBoundingClientRect().top); box.style.maxHeight = (box.scrollHeight > sugMax ? Math.max(96, sugMax) + 'px' : ''); }
     }
     function ouvert() { return !!(ov && ov.classList.contains('active') && !ov.classList.contains('closing')); }
     function entete(icone, titre) {
