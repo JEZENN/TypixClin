@@ -17,6 +17,7 @@
 <script>
 /* Thème appliqué avant le premier rendu (même clé que le reste du site) */
 try { document.documentElement.setAttribute('data-theme', localStorage.getItem('theme') || 'light'); } catch (e) {}
+document.documentElement.classList.add('bx-skel');   /* squelette de chargement à chaque ouverture (comme les tableurs EDN / ECOS) */
 </script>
 <style>
 /* ═══════════════ VARIABLES — identiques au Tableur EDN ═══════════════ */
@@ -165,13 +166,52 @@ html[data-theme="dark"]::-webkit-scrollbar-thumb { background: linear-gradient(1
 .anim-in { animation: itemIn .25s ease backwards; }
 
 /* ═══════════════ LOADER / PORTE D'ACCÈS ═══════════════ */
-.loader-wrapper { position: fixed; inset: 0; background: var(--background); display: flex; justify-content: center; align-items: center; z-index: 9999; transition: opacity 300ms ease, visibility 300ms ease; }
-.loader-wrapper.hide { opacity: 0; visibility: hidden; pointer-events: none; }
-.loader { display: flex; flex-direction: column; align-items: center; gap: 2rem; }
-.loader-logo { width: 120px; height: 120px; position: relative; }
-.loader-logo::before { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 4px solid var(--gray-200); border-top-color: var(--primary); animation: spin 1s linear infinite; }
-.loader-text { font-family: var(--font-display); font-size: 2rem; font-weight: 800; color: var(--primary); letter-spacing: -0.05em; position: relative; }
-.loader-text::after { content: ''; position: absolute; bottom: -8px; left: 0; width: 100%; height: 3px; background: linear-gradient(135deg, #3b82f6, #8b5cf6, #3b82f6); background-size: 200% 200%; animation: gradientFlow 2s ease infinite; }
+/* Porte d'accès (compte non admin, erreur de chargement) */
+.gate-wrap { position: fixed; inset: var(--header-height) 0 0; background: var(--background); display: flex; justify-content: center; align-items: center; z-index: 95; animation: tpxSkelIn .3s ease both; }
+.gate-wrap[hidden] { display: none; }
+
+/* ═══════════════ CHARGEMENT EN SQUELETTE (comme les tableurs EDN / ECOS) ═══════════════
+   En-tête tout de suite, contenu grisé animé à la place exacte des vrais blocs jusqu'à l'arrivée des données */
+#bx-skel, .bx-sk-bnav { display: none; }
+html.bx-skel #bx-skel { display: block; padding-top: calc(var(--header-height) + 1.25rem); padding-bottom: 3rem; transition: opacity .2s ease; }
+html.bx-skel #main, html.bx-skel #bnav, html.bx-skel #fab { display: none !important; }
+html.bx-skel.bx-skel-out #bx-skel { opacity: 0; }
+html.bx-skel-in #main { animation: tpxSkelIn .35s ease both; }
+@keyframes tpxSkelIn { from { opacity: 0; } to { opacity: 1; } }
+.tpx-sk { display: block; border-radius: 8px; background: linear-gradient(90deg, var(--gray-200) 25%, var(--gray-100) 37%, var(--gray-200) 63%); background-size: 400% 100%; animation: tpxSkBg 1.4s ease infinite; }
+@keyframes tpxSkBg { 0% { background-position: 100% 50%; } 100% { background-position: 0 50%; } }
+html.bx-skel .user-avatar { color: transparent !important; background: linear-gradient(90deg, var(--gray-200) 25%, var(--gray-100) 37%, var(--gray-200) 63%) !important; background-size: 400% 100% !important; animation: tpxSkBg 1.4s ease infinite; box-shadow: none !important; }
+html.bx-skel .sync-ind { visibility: hidden; }
+.bx-sk-ico { width: 44px; height: 44px; border-radius: 12px; flex: none; }
+.bx-sk-h1 { width: 220px; height: 28px; }
+.bx-sk-sub { width: 150px; height: 14px; margin-top: .55rem; }
+.bx-sk-btn { width: 190px; height: 44px; border-radius: var(--border-radius-md); }
+#bx-skel .stat-card { box-shadow: var(--shadow-sm); }
+.bx-sk-col { display: flex; flex-direction: column; gap: .45rem; flex: 1; min-width: 0; }
+.bx-sk-sicon { width: 44px; height: 44px; border-radius: var(--border-radius-md); flex: none; }
+.bx-sk-val { width: 34px; height: 22px; }
+.bx-sk-lbl { width: 70%; max-width: 110px; height: 12px; }
+.bx-sk-nav { align-items: center; justify-content: space-around; gap: .5rem; min-height: 64px; }
+.bx-sk-nav .tpx-sk { flex: 1; max-width: 200px; height: 46px; border-radius: var(--border-radius-lg); }
+.bx-sk-nav .tpx-sk:not(.on) { height: 18px; max-width: 120px; }
+.bx-sk-card { background: var(--white); border: 1px solid var(--gray-200); border-radius: var(--border-radius-lg); padding: 1rem 1.1rem 1rem 1.3rem; display: flex; flex-direction: column; gap: .6rem; min-height: 172px; box-shadow: var(--shadow-sm); position: relative; overflow: hidden; }
+.bx-sk-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--gray-200); }
+.bx-sk-row { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
+.bx-sk-chip { width: 54px; height: 20px; border-radius: 6px; } .bx-sk-chip.l { width: 118px; border-radius: 99px; }
+.bx-sk-name { width: 55%; height: 20px; } .bx-sk-meta { width: 75%; height: 13px; } .bx-sk-time { width: 45%; height: 16px; }
+.bx-sk-bar { height: 6px; border-radius: 99px; margin-top: auto; }
+@media (max-width: 768px) {
+    html.bx-skel #bx-skel { padding-top: calc(var(--header-height) + .85rem); padding-bottom: calc(var(--bnav-h) + env(safe-area-inset-bottom) + 1rem); }
+    .bx-sk-ico { width: 36px; height: 36px; border-radius: 10px; } .bx-sk-h1 { width: 170px; height: 22px; } .bx-sk-sub { height: 12px; margin-top: .45rem; }
+    #bx-skel .page-head .bx-sk-btn, #bx-skel .bx-sk-nav { display: none; }
+    .bx-sk-sicon { width: 36px; height: 36px; } .bx-sk-val { height: 18px; }
+    #bx-skel .pt-grid .bx-sk-card:nth-child(n+3) { display: none; }
+    html.bx-skel .bx-sk-bnav { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 90; height: calc(var(--bnav-h) + env(safe-area-inset-bottom)); padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); align-items: center; justify-content: space-around; background: var(--white); border-top: 1px solid var(--gray-200); transition: opacity .2s ease; }
+    html.bx-skel.bx-skel-out .bx-sk-bnav { opacity: 0; }
+    .bx-sk-bnav span { display: flex; flex-direction: column; align-items: center; gap: .35rem; }
+    .bx-sk-bnav .tpx-sk:first-child { width: 24px; height: 22px; border-radius: 7px; } .bx-sk-bnav .tpx-sk:last-child { width: 44px; height: 9px; border-radius: 5px; }
+}
+@media (prefers-reduced-motion: reduce) { .tpx-sk, html.bx-skel .user-avatar { animation: none; } html.bx-skel-in #main { animation: none; } }
 .gate-card { background: var(--white); border: 1px solid var(--gray-200); border-radius: var(--border-radius-xl); box-shadow: var(--shadow-xl); padding: 2.25rem 2rem; text-align: center; max-width: 380px; width: calc(100% - 2rem); }
 .gate-card .gate-icon { width: 64px; height: 64px; margin: 0 auto 1rem; border-radius: 18px; display: flex; align-items: center; justify-content: center; font-size: 1.6rem; color: var(--danger); background: var(--danger-light); }
 .gate-card h1 { font-size: 1.35rem; margin-bottom: .5rem; }
@@ -188,6 +228,23 @@ html[data-theme="dark"]::-webkit-scrollbar-thumb { background: linear-gradient(1
 .logo:hover .logo-icon { animation: pulse 1s infinite; }
 .logo .tpx-app-tag { position: relative; top: 1px; display: inline-flex; align-items: center; margin-left: .15rem; padding: .32rem .6rem .3rem; border-radius: 8px; font-family: 'Outfit', sans-serif; font-size: .74rem; font-weight: 800; letter-spacing: .08em; line-height: 1; color: #fff; background: var(--primary-gradient); box-shadow: 0 2px 6px rgba(37, 99, 235, .28), inset 0 1px 0 rgba(255, 255, 255, .22); }
 [data-theme="dark"] .logo .tpx-app-tag { box-shadow: 0 2px 8px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .18); }
+/* Salutation éphémère au chargement (identique à TypixClin) : « Bonsoir, » au-dessus du nom, à côté de l'icône du logo ;
+   le nom « BibouX » et sa pastille s'effacent le temps de l'afficher (~3 s) */
+#tpx-hello { position: absolute; left: 0; top: 50%; z-index: 2; opacity: 0; pointer-events: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: .92rem; font-weight: 600; color: var(--gray-700);
+    transform: translate(0, -50%) translateY(8px); display: flex; flex-direction: column; justify-content: center; gap: 1px; text-align: left; line-height: 1.15;
+    transition: opacity .35s ease, transform .55s cubic-bezier(.22, 1, .36, 1); }
+#tpx-hello.is-on { opacity: 1; transform: translate(0, -50%); transition-delay: .12s; }
+#tpx-hello .tpx-hi-mot { display: block; font-size: .76rem; font-weight: 600; color: var(--gray-500); letter-spacing: .01em; }
+#tpx-hello .user-name { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; padding-bottom: 2px; font-family: 'Outfit', sans-serif; font-size: 1.16rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.15;
+    background: var(--primary-gradient); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+#header .logo { transition: color .3s ease .14s; }
+#header .logo .tpx-app-tag { transition: opacity .3s ease .14s; }
+#header.tpx-hi-tel .logo { color: transparent !important; transition-delay: 0s; }
+#header.tpx-hi-tel .logo .tpx-app-tag { opacity: 0; transition-delay: 0s; }
+@media (prefers-reduced-motion: reduce) {
+    #tpx-hello, #tpx-hello.is-on { transform: translate(0, -50%); transition: opacity .2s linear; }
+    #header .logo .tpx-app-tag { transition: opacity .2s linear; }
+}
 .header-actions { display: flex; align-items: center; }
 .sync-ind { display: flex; align-items: center; justify-content: center; gap: .4rem; height: 32px; padding: 0 .6rem; border-radius: var(--border-radius-full); font-size: .78rem; font-weight: 600; color: var(--gray-400); transition: color .3s ease, background .3s ease; }
 .sync-ind i { font-size: .95rem; }
@@ -295,9 +352,10 @@ html[data-theme="dark"]::-webkit-scrollbar-thumb { background: linear-gradient(1
 .empty p { font-size: .9rem; margin-bottom: 1.25rem; }
 
 /* Légende */
-.legend { display: flex; flex-wrap: wrap; gap: .9rem; margin-top: 1.25rem; font-size: .8rem; color: var(--gray-500); }
-.legend span { display: inline-flex; align-items: center; gap: .4rem; }
-.legend i { width: 10px; height: 10px; border-radius: 3px; background: var(--c); }
+.legend { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; margin-top: 1.5rem; }
+.legend span { display: inline-flex; align-items: center; gap: .4rem; padding: .35rem .75rem; border-radius: 99px; font-size: .78rem; font-weight: 600; color: var(--c); background: color-mix(in srgb, var(--c) 11%, transparent); border: 1px solid color-mix(in srgb, var(--c) 22%, transparent); white-space: nowrap; }
+.legend span i { font-size: .74rem; }
+.pt-grid:has(> .empty) + .legend { display: none; }
 
 /* ═══════════════ SECTIONS (alertes, tâches) ═══════════════ */
 .section-card { background: var(--white); border-radius: var(--border-radius-xl); box-shadow: var(--shadow-md); border: 1px solid var(--gray-200); overflow: clip; margin-bottom: 1.25rem; }
@@ -451,6 +509,7 @@ textarea.inp { resize: vertical; line-height: 1.5; min-height: 6.5rem; }
 .ready-row:has(input:checked) { border-color: color-mix(in srgb, var(--st-ready) 50%, transparent); background: color-mix(in srgb, var(--st-ready) 9%, transparent); }
 .ready-row .rr-txt { flex: 1; min-width: 0; }
 .ready-row .rr-title { font-weight: 700; color: var(--gray-900); font-size: .95rem; }
+.ready-row .rr-signe { font-weight: 600; color: var(--gray-500); }
 .ready-row .rr-sub { font-size: .8rem; color: var(--gray-500); }
 .switch { position: relative; width: 50px; height: 28px; flex-shrink: 0; }
 .switch input { position: absolute; inset: 0; opacity: 0; cursor: pointer; margin: 0; z-index: 1; }
@@ -510,6 +569,147 @@ textarea.inp { resize: vertical; line-height: 1.5; min-height: 6.5rem; }
 [data-theme="dark"] .dur-inp, [data-theme="dark"] .dur-step, [data-theme="dark"] .dur-chip:not(.on) { background: #0f172a; border-color: #334155; color: #e2e8f0; }
 .timer .dur { margin-top: .4rem; }
 
+/* Alertes : ligne validée → coche verte, glisse et se replie */
+.row.leaving, .section-card.leaving { animation: rowOut .42s cubic-bezier(.4, 0, .2, 1) forwards; overflow: hidden; pointer-events: none; }
+.row.leaving .chk { background: var(--success); border-color: var(--success); color: #fff; }
+@keyframes rowOut {
+    0% { max-height: var(--h); opacity: 1; transform: none; }
+    35% { max-height: var(--h); opacity: 1; transform: none; }
+    100% { max-height: 0; opacity: 0; transform: translateX(28px); padding-top: 0; padding-bottom: 0; margin-bottom: 0; border-width: 0; }
+}
+
+/* « À voir » : délai avant que le résultat soit disponible */
+.due-row { display: flex; align-items: center; gap: .55rem; flex-wrap: wrap; }
+
+/* Choix du box (formulaire) : 1 à 12 + déchocages, box occupés signalés */
+.box-pick { display: grid; grid-template-columns: repeat(7, 1fr); gap: .4rem; }
+.box-pick input { position: absolute; opacity: 0; pointer-events: none; }
+.box-pick label { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 44px; padding: .3rem .2rem; border-radius: var(--border-radius-md); border: 1.5px solid var(--gray-200); background: var(--gray-50); font-family: var(--font-display); font-weight: 700; font-size: .95rem; color: var(--gray-700); cursor: pointer; transition: background .15s ease, border-color .15s ease, color .15s ease, box-shadow .15s ease; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+.box-pick label.wide { grid-column: span 2; font-size: .85rem; }
+.box-pick label.none { grid-column: span 2; font-family: var(--font-body); font-size: .8rem; font-weight: 600; color: var(--gray-500); }
+.box-pick label small { font-family: var(--font-body); font-size: .6rem; font-weight: 600; color: var(--gray-400); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.box-pick label.busy { background: repeating-linear-gradient(135deg, var(--gray-100) 0 6px, var(--gray-50) 6px 12px); color: var(--gray-400); }
+.box-pick label:hover { border-color: var(--primary-light); color: var(--primary); }
+.box-pick input:checked + label { background: var(--primary-gradient); border-color: transparent; color: #fff; box-shadow: 0 3px 10px rgba(59, 130, 246, .3); }
+.box-pick input:checked + label small { color: rgba(255, 255, 255, .85); }
+.box-pick input:focus-visible + label { outline: 2px solid var(--primary); outline-offset: 2px; }
+@media (max-width: 768px) { .box-pick { grid-template-columns: repeat(4, 1fr); } }
+
+/* Plan de salle (d'après le plan de la SSPI : box 1 à 8 et Déchoc 1 à gauche, Déchoc 2 et 9 à 12 à droite) */
+.plan { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1fr); grid-template-rows: repeat(9, minmax(88px, auto)); gap: .6rem 1.25rem; }
+.plan-box { --c: var(--st-surv); position: relative; display: flex; flex-direction: column; justify-content: center; gap: .15rem; min-width: 0; padding: .55rem .8rem .55rem 1rem; border-radius: var(--border-radius-lg); background: var(--white); border: 1px solid var(--gray-200); box-shadow: var(--shadow-sm); text-align: left; overflow: hidden; transition: box-shadow .2s ease, transform .15s ease; }
+.plan-box::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 6px; background: var(--c); }
+.plan-box:hover { box-shadow: var(--shadow-lg); transform: translateY(-1px); }
+.plan-box:active { transform: scale(.98); }
+.plan-box.st-ok { --c: var(--st-ok); } .plan-box.st-long { --c: var(--st-long); }
+.plan-box.is-ready { --c: var(--st-ready); background: color-mix(in srgb, var(--st-ready) 6%, var(--white)); }
+.plan-box.dechoc { border-width: 2px; }
+.pb-top { display: flex; align-items: center; justify-content: space-between; gap: .4rem; }
+.pb-num { font-family: var(--font-display); font-weight: 800; font-size: .8rem; letter-spacing: .03em; text-transform: uppercase; color: var(--gray-500); }
+.pb-tags { display: flex; gap: .25rem; flex-wrap: wrap; justify-content: flex-end; }
+.pb-tag { display: inline-flex; align-items: center; gap: .2rem; font-size: .7rem; font-weight: 700; padding: .1rem .4rem; border-radius: 6px; background: var(--gray-100); color: var(--gray-600); }
+.pb-tag.warn { background: var(--danger-light); color: var(--danger); } .pb-tag.ready { background: color-mix(in srgb, var(--st-ready) 15%, transparent); color: var(--st-ready); } .pb-tag.rem { background: var(--warning-light); color: #b45309; }
+.pb-name { font-family: var(--font-display); font-weight: 700; font-size: 1.15rem; color: var(--gray-900); line-height: 1.15; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pb-name span { font-weight: 500; color: var(--gray-600); }
+.pb-meta { font-size: .78rem; color: var(--gray-500); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pb-time { display: flex; align-items: baseline; gap: .4rem; }
+.pb-time b { font-family: var(--font-display); font-size: 1.35rem; font-weight: 800; color: var(--c); line-height: 1.1; }
+.pb-time span { font-size: .74rem; color: var(--gray-500); }
+.pb-bar { height: 4px; margin-top: .25rem; }
+.plan-box.free { align-items: center; justify-content: center; background: transparent; border: 2px dashed var(--gray-300); box-shadow: none; color: var(--gray-400); text-align: center; }
+.plan-box.free::before { display: none; }
+.plan-box.free:hover { border-color: var(--primary-light); color: var(--primary); background: color-mix(in srgb, var(--primary) 4%, transparent); }
+.plan-box.free .pb-num { color: inherit; font-size: .95rem; }
+.plan-box.free small { font-size: .74rem; font-weight: 600; }
+.pb-more { position: absolute; right: .5rem; bottom: .35rem; font-size: .7rem; font-weight: 800; color: var(--primary); }
+.plan-center { grid-column: 2; grid-row: 1 / span 9; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding: 1.5rem 1rem; border-radius: var(--border-radius-xl); background: color-mix(in srgb, var(--primary) 4%, transparent); border: 1px dashed color-mix(in srgb, var(--primary) 22%, transparent); text-align: center; }
+.pc-inner { position: sticky; top: calc(var(--header-height) + 1rem); display: flex; flex-direction: column; align-items: center; gap: 1.1rem; width: 100%; }
+.pc-clock { font-family: var(--font-display); font-size: clamp(2.6rem, 6vw, 4.5rem); font-weight: 800; letter-spacing: -.03em; color: var(--gray-900); line-height: 1; }
+.pc-date { font-size: .9rem; color: var(--gray-500); margin-top: -.6rem; }
+.pc-stats { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; width: 100%; max-width: 320px; }
+.pc-stat { padding: .6rem; border-radius: var(--border-radius-md); background: var(--white); border: 1px solid var(--gray-200); }
+.pc-stat b { display: block; font-family: var(--font-display); font-size: 1.6rem; font-weight: 800; color: var(--c, var(--primary)); line-height: 1.1; }
+.pc-stat span { font-size: .74rem; font-weight: 600; color: var(--gray-500); }
+.pc-full { margin-top: .25rem; }
+#plan-nobox .section-card { margin-top: 1.25rem; }
+/* Plein écran sur le PC du poste : seul le plan reste */
+html.fs-plan #main { padding-top: calc(var(--header-height) + .75rem); }
+html.fs-plan .page-head, html.fs-plan .stats-grid, html.fs-plan .app-nav, html.fs-plan #banner-slot { display: none !important; }
+html.fs-plan .plan { grid-template-rows: repeat(9, minmax(0, 1fr)); height: calc(100vh - var(--header-height) - 2rem); }
+html.fs-plan .pb-name { font-size: clamp(1.1rem, 1.6vw, 1.6rem); } html.fs-plan .pb-time b { font-size: clamp(1.3rem, 2vw, 2.1rem); }
+@media (max-width: 900px) {
+    .plan { grid-template-columns: 1fr 1fr; gap: .5rem; grid-template-rows: none; }
+    .plan-center { grid-column: 1 / -1; grid-row: 1; padding: .85rem; }
+    .pc-inner { position: static; flex-direction: row; flex-wrap: wrap; justify-content: center; gap: .75rem; }
+    .pc-clock { font-size: 2.2rem; } .pc-date { margin: 0; } .pc-full { display: none; }
+    .pc-stats { grid-template-columns: repeat(4, 1fr); max-width: none; }
+    .pc-stat { padding: .45rem .3rem; } .pc-stat b { font-size: 1.2rem; } .pc-stat span { font-size: .66rem; }
+    .plan-box { min-height: 84px; padding: .5rem .6rem .5rem .85rem; }
+    .pb-name { font-size: 1rem; } .pb-time b { font-size: 1.15rem; } .pb-meta { display: none; }
+}
+
+/* Transmission de sortie */
+.tx-btn { width: 100%; justify-content: center; margin-top: .6rem; }
+.tx-text { min-height: 52vh; font-size: .9rem; line-height: 1.5; resize: vertical; }
+.gen-add { flex-wrap: wrap; }
+.gen-add .gen-rem { flex: 1 1 100%; }
+.due-row .lbl i { color: var(--warning); margin-right: .15rem; }
+.chk-item .due i, .row-sub i.fa-bell { font-size: .7rem; }
+
+/* Annuaire */
+.annu-links { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; margin-bottom: 1rem; }
+.annu-link { display: flex; align-items: center; gap: .75rem; padding: .8rem .9rem; border-radius: var(--border-radius-lg); border: 1px solid var(--gray-200); background: var(--white); text-align: left; box-shadow: var(--shadow-sm); transition: border-color .2s ease, box-shadow .2s ease, transform .15s ease; }
+.annu-link:hover { border-color: var(--primary-light); box-shadow: var(--shadow-md); transform: translateY(-1px); }
+.annu-link:active { transform: scale(.98); }
+.al-ico { width: 40px; height: 40px; border-radius: 12px; flex: none; display: flex; align-items: center; justify-content: center; font-size: 1.15rem; color: var(--c); background: color-mix(in srgb, var(--c) 13%, transparent); }
+.al-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.al-txt b { font-size: .92rem; color: var(--gray-900); }
+.al-txt small { font-size: .76rem; color: var(--gray-500); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.al-go { color: var(--gray-400); font-size: .8rem; }
+.annu-search { position: relative; margin-bottom: .9rem; }
+.annu-search > i { position: absolute; left: .9rem; top: 50%; transform: translateY(-50%); color: var(--gray-400); font-size: .9rem; pointer-events: none; }
+.annu-search .inp { padding-left: 2.4rem; }
+.annu-tools { display: none; gap: .5rem; flex-wrap: wrap; margin-bottom: .9rem; }
+#dlg-annu.editing .annu-tools { display: flex; }
+#dlg-annu.editing .notes-edit-btn { background: var(--primary); color: #fff; }
+.annu-sec { margin-bottom: 1rem; }
+.annu-sec .section-header { padding: .7rem 1rem; }
+.annu-sec .section-title { font-size: .95rem; }
+.annu-row { display: flex; align-items: center; gap: .6rem; padding: .55rem 1rem; border-bottom: 1px solid var(--gray-100); }
+.annu-row:last-child { border-bottom: none; }
+.annu-lbl { flex: 1; min-width: 0; font-size: .9rem; color: var(--gray-800); overflow-wrap: anywhere; }
+.annu-lbl small { display: block; font-size: .72rem; color: var(--gray-400); }
+.annu-nums { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .3rem; max-width: 60%; }
+.num { display: inline-flex; align-items: center; gap: .3rem; padding: .3rem .6rem; border-radius: 8px; font-family: var(--font-display); font-weight: 700; font-size: .92rem; font-variant-numeric: tabular-nums; color: var(--primary-dark); background: color-mix(in srgb, var(--primary) 9%, transparent); border: 1px solid color-mix(in srgb, var(--primary) 18%, transparent); white-space: nowrap; text-decoration: none; transition: background .15s ease, transform .12s ease; }
+.num:hover { background: color-mix(in srgb, var(--primary) 16%, transparent); }
+.num:active { transform: scale(.95); }
+.num i { font-size: .72rem; }
+.num.ext { color: #047857; background: color-mix(in srgb, var(--success) 10%, transparent); border-color: color-mix(in srgb, var(--success) 25%, transparent); }
+.num.mail { font-family: var(--font-body); font-weight: 600; font-size: .78rem; white-space: normal; overflow-wrap: anywhere; }
+.num.txt { font-family: var(--font-body); font-weight: 600; font-size: .8rem; color: var(--gray-600); background: var(--gray-100); border-color: var(--gray-200); white-space: normal; }
+[data-theme="dark"] .num { color: #93c5fd; } [data-theme="dark"] .num.ext { color: #6ee7b7; }
+.annu-star, .annu-ed, .annu-del { width: 30px; height: 30px; border-radius: 50%; flex: none; color: var(--gray-300); font-size: .85rem; }
+.annu-star:hover { color: var(--warning); } .annu-star.on { color: var(--warning); }
+.annu-ed, .annu-del { display: none; color: var(--gray-500); }
+#dlg-annu.editing .annu-ed, #dlg-annu.editing .annu-del { display: inline-flex; align-items: center; justify-content: center; }
+.annu-ed:hover { background: var(--gray-100); color: var(--primary); } .annu-del:hover { background: var(--danger-light); color: var(--danger); }
+mark.hl { background: color-mix(in srgb, var(--warning) 35%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
+@media (max-width: 768px) {
+    .annu-links { grid-template-columns: 1fr; gap: .5rem; }
+    .annu-row { flex-wrap: wrap; padding: .6rem .85rem; }
+    .annu-lbl { flex: 1 1 calc(100% - 40px); }
+    .annu-nums { max-width: none; flex: 1 1 100%; justify-content: flex-start; order: 3; }
+    .num { font-size: 1rem; padding: .4rem .7rem; }
+    #annu-btn { margin-left: .35rem; }
+}
+
+/* Prescriptions */
+.presc-line { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 4.2rem 46px; gap: .5rem; align-items: stretch; }
+.chk-item .presc-name { font-weight: 700; }
+.chk-item .presc-dose { color: var(--gray-500); font-weight: 500; }
+.chk-item .given { font-size: .74rem; font-weight: 600; color: var(--success); white-space: nowrap; }
+@media (max-width: 768px) { .presc-line { grid-template-columns: minmax(0, 1fr) 4.2rem 46px; } .presc-line [name="name"] { grid-column: 1 / -1; } }
+
 /* Score d'Aldrete modifié (critères de sortie de SSPI) */
 .ald-list { display: flex; flex-direction: column; gap: .75rem; }
 .ald-name { font-size: .84rem; font-weight: 700; color: var(--gray-700); margin-bottom: .35rem; }
@@ -540,7 +740,8 @@ textarea.inp { resize: vertical; line-height: 1.5; min-height: 6.5rem; }
 #dlg-pt .only-arch { display: none; }
 #dlg-pt.is-archived .only-arch { display: inline-flex; }
 #dlg-pt.is-archived .only-active { display: none; }
-.arc-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
+.arc-head { display: flex; align-items: center; justify-content: flex-end; gap: 1rem; margin-bottom: 1rem; }
+.arc-head:not(:has(> :not([hidden]))) { display: none; }
 .arc-head .hint { margin: 0; }
 
 /* ═══════════════ TOAST ═══════════════ */
@@ -628,7 +829,8 @@ textarea.inp { resize: vertical; line-height: 1.5; min-height: 6.5rem; }
     .arc-head { flex-wrap: wrap; }
     .row-actions .btn-txt { display: none; }
     .jump::-webkit-scrollbar { display: none; }
-    .jump .chip { white-space: nowrap; }
+    .jump .chip { white-space: nowrap; transition: background .2s ease, color .2s ease, border-color .2s ease, box-shadow .2s ease; }
+    .jump .chip.on { background: var(--primary-gradient); color: #fff; border-color: transparent; box-shadow: 0 2px 8px rgba(59, 130, 246, .35); }
     .toast { left: 12px; right: 12px; bottom: calc(var(--bnav-h) + env(safe-area-inset-bottom) + 12px); max-width: none; transform: translateY(calc(100% + 120px)); font-size: .85rem; }
     .toast.show { transform: translateY(0); }
 }
@@ -643,12 +845,8 @@ textarea.inp { resize: vertical; line-height: 1.5; min-height: 6.5rem; }
 </head>
 <body>
 
-<!-- Chargement / porte d'accès -->
-<div class="loader-wrapper" id="loader">
-    <div class="loader" id="loader-inner">
-        <div class="loader-logo"></div>
-        <div class="loader-text">BibouX</div>
-    </div>
+<!-- Porte d'accès (affichée seulement si l'accès est refusé ou impossible) -->
+<div class="gate-wrap" id="gate" hidden>
     <div class="gate-card" id="gate-card" hidden>
         <div class="gate-icon"><i class="fas fa-lock"></i></div>
         <h1 id="gate-title">Accès réservé</h1>
@@ -665,9 +863,10 @@ textarea.inp { resize: vertical; line-height: 1.5; min-height: 6.5rem; }
             BibouX<span class="tpx-app-tag">SSPI</span>
         </a>
         <div class="header-actions">
-            <div class="sync-ind" id="sync-ind" role="status" aria-live="polite" title="Synchronisation">
+            <div class="sync-ind" id="sync-ind" role="status" aria-live="polite" aria-label="Synchronisation">
                 <i class="fas fa-cloud"></i><span class="sync-txt">Connexion…</span>
             </div>
+            <button class="theme-toggle" id="annu-btn" type="button" data-act="annu-open" aria-label="Annuaire et liens du service"><i class="fas fa-address-book"></i></button>
             <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Changer de thème"><i class="fas fa-sun"></i></button>
             <div class="user-auth">
                 <button class="user-avatar" id="user-avatar" type="button" aria-label="Mon profil" aria-expanded="false" aria-controls="profile-dropdown"><span id="avatar-initials">?</span></button>
@@ -686,6 +885,18 @@ textarea.inp { resize: vertical; line-height: 1.5; min-height: 6.5rem; }
         </div>
     </div>
 </header>
+
+<!-- Squelette de chargement : même disposition que la page, remplacé dès que les données arrivent -->
+<div class="container" id="bx-skel" aria-hidden="true">
+    <div class="page-head">
+        <div><div class="page-title"><span class="tpx-sk bx-sk-ico"></span><span class="tpx-sk bx-sk-h1"></span></div><span class="tpx-sk bx-sk-sub"></span></div>
+        <span class="tpx-sk bx-sk-btn"></span>
+    </div>
+    <div class="stats-grid"><div class="stat-card"><span class="tpx-sk bx-sk-sicon"></span><span class="bx-sk-col"><span class="tpx-sk bx-sk-val"></span><span class="tpx-sk bx-sk-lbl"></span></span></div><div class="stat-card"><span class="tpx-sk bx-sk-sicon"></span><span class="bx-sk-col"><span class="tpx-sk bx-sk-val"></span><span class="tpx-sk bx-sk-lbl"></span></span></div><div class="stat-card"><span class="tpx-sk bx-sk-sicon"></span><span class="bx-sk-col"><span class="tpx-sk bx-sk-val"></span><span class="tpx-sk bx-sk-lbl"></span></span></div><div class="stat-card"><span class="tpx-sk bx-sk-sicon"></span><span class="bx-sk-col"><span class="tpx-sk bx-sk-val"></span><span class="tpx-sk bx-sk-lbl"></span></span></div></div>
+    <div class="app-nav bx-sk-nav"><span class="tpx-sk on"></span><span class="tpx-sk"></span><span class="tpx-sk"></span><span class="tpx-sk"></span></div>
+    <div class="pt-grid"><div class="bx-sk-card"><div class="bx-sk-row"><span class="tpx-sk bx-sk-chip"></span><span class="tpx-sk bx-sk-chip l"></span></div><span class="tpx-sk bx-sk-name"></span><span class="tpx-sk bx-sk-meta"></span><span class="tpx-sk bx-sk-time"></span><span class="tpx-sk bx-sk-bar"></span></div><div class="bx-sk-card"><div class="bx-sk-row"><span class="tpx-sk bx-sk-chip"></span><span class="tpx-sk bx-sk-chip l"></span></div><span class="tpx-sk bx-sk-name"></span><span class="tpx-sk bx-sk-meta"></span><span class="tpx-sk bx-sk-time"></span><span class="tpx-sk bx-sk-bar"></span></div><div class="bx-sk-card"><div class="bx-sk-row"><span class="tpx-sk bx-sk-chip"></span><span class="tpx-sk bx-sk-chip l"></span></div><span class="tpx-sk bx-sk-name"></span><span class="tpx-sk bx-sk-meta"></span><span class="tpx-sk bx-sk-time"></span><span class="tpx-sk bx-sk-bar"></span></div></div>
+</div>
+<div class="bx-sk-bnav" aria-hidden="true"><span><span class="tpx-sk"></span><span class="tpx-sk"></span></span><span><span class="tpx-sk"></span><span class="tpx-sk"></span></span><span><span class="tpx-sk"></span><span class="tpx-sk"></span></span><span><span class="tpx-sk"></span><span class="tpx-sk"></span></span></div>
 
 <main class="container" id="main" hidden>
     <div id="banner-slot"></div>
@@ -710,16 +921,17 @@ textarea.inp { resize: vertical; line-height: 1.5; min-height: 6.5rem; }
         <button class="app-nav-btn active" type="button" data-page="patients"><i class="fas fa-users"></i><span>Patients</span><span class="nav-badge soft" data-badge="patients" hidden></span></button>
         <button class="app-nav-btn" type="button" data-page="alerts"><i class="fas fa-bell"></i><span>Alertes</span><span class="nav-badge" data-badge="alerts" hidden></span></button>
         <button class="app-nav-btn" type="button" data-page="todo"><i class="fas fa-list-check"></i><span>Tâches</span><span class="nav-badge soft" data-badge="todo" hidden></span></button>
+        <button class="app-nav-btn" type="button" data-page="plan"><i class="fas fa-map"></i><span>Plan de salle</span></button>
         <button class="app-nav-btn" type="button" data-page="archive"><i class="fas fa-box-archive"></i><span>Anciens patients</span></button>
     </nav>
 
     <section class="app-page active" id="page-patients" aria-label="Patients">
         <div class="pt-grid" id="pt-grid"></div>
         <div class="legend">
-            <span style="--c: var(--st-surv)"><i></i>En surveillance</span>
-            <span style="--c: var(--st-ok)"><i></i>Durée minimale atteinte</span>
-            <span style="--c: var(--st-long)"><i></i>Dépassée de plus d'1 h</span>
-            <span style="--c: var(--st-ready)"><i></i>Prêt à remonter</span>
+            <span style="--c: var(--st-surv)"><i class="fas fa-stopwatch"></i>En surveillance</span>
+            <span style="--c: var(--st-ok)"><i class="fas fa-circle-check"></i>Durée min. atteinte</span>
+            <span style="--c: var(--st-long)"><i class="fas fa-hourglass-end"></i>Dépassée de plus d'1 h</span>
+            <span style="--c: var(--st-ready)"><i class="fas fa-door-open"></i>Prêt à remonter (signé)</span>
         </div>
     </section>
 
@@ -733,6 +945,7 @@ textarea.inp { resize: vertical; line-height: 1.5; min-height: 6.5rem; }
             <form class="gen-add" id="gen-form" autocomplete="off">
                 <input class="inp" name="text" placeholder="Ex. Appeler la pharmacie, relancer le brancardier…" aria-label="Nouvelle tâche générale" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" data-protonpass-ignore="true">
                 <button type="submit" class="btn-add" aria-label="Ajouter la tâche générale"><i class="fas fa-plus"></i></button>
+                <div class="due-row gen-rem"><span class="lbl" id="lbl-grem"><i class="fas fa-bell"></i> Rappel</span><div class="seg mini" role="radiogroup" aria-labelledby="lbl-grem" data-rem="grem"></div></div>
             </form>
             <ul class="row-list" id="gen-list"></ul>
             <div class="gen-foot" id="gen-foot" hidden><button type="button" class="btn btn-ghost btn-sm" data-act="clear-done-general"><i class="fas fa-broom"></i> Effacer les tâches faites (<span id="gen-clear-n">0</span>)</button></div>
@@ -740,9 +953,13 @@ textarea.inp { resize: vertical; line-height: 1.5; min-height: 6.5rem; }
         <div id="todo-wrap"></div>
     </section>
 
+    <section class="app-page" id="page-plan" aria-label="Plan de salle">
+        <div class="plan" id="plan"></div>
+        <div id="plan-nobox"></div>
+    </section>
+
     <section class="app-page" id="page-archive" aria-label="Anciens patients">
         <div class="arc-head">
-            <p class="hint">Les patients sortis arrivent ici. Leur fiche reste consultable ; vous pouvez les remettre en salle de réveil ou les supprimer définitivement.</p>
             <button type="button" class="btn btn-ghost btn-sm" data-act="purge-all" id="arc-purge-all" hidden><i class="fas fa-trash-can"></i> Tout supprimer</button>
         </div>
         <div id="archive-wrap"></div>
@@ -754,6 +971,7 @@ textarea.inp { resize: vertical; line-height: 1.5; min-height: 6.5rem; }
     <button class="bnav-btn active" type="button" data-page="patients"><i class="fas fa-users"></i><span>Patients</span><span class="nav-badge soft" data-badge="patients" hidden></span></button>
     <button class="bnav-btn" type="button" data-page="alerts"><i class="fas fa-bell"></i><span>Alertes</span><span class="nav-badge" data-badge="alerts" hidden></span></button>
     <button class="bnav-btn" type="button" data-page="todo"><i class="fas fa-list-check"></i><span>Tâches</span><span class="nav-badge soft" data-badge="todo" hidden></span></button>
+    <button class="bnav-btn" type="button" data-page="plan"><i class="fas fa-map"></i><span>Plan</span></button>
     <button class="bnav-btn" type="button" data-page="archive"><i class="fas fa-box-archive"></i><span>Anciens</span></button>
 </nav>
 <button class="fab" id="fab" type="button" data-act="new" aria-label="Ajouter un patient" hidden><i class="fas fa-plus"></i></button>
@@ -772,9 +990,12 @@ textarea.inp { resize: vertical; line-height: 1.5; min-height: 6.5rem; }
             <div class="form-grid">
                 <div class="field s3"><label for="f-nom">Nom <span class="req">*</span></label><input class="inp" id="f-nom" autocomplete="off" autocapitalize="characters" placeholder="DUPONT ou initiales" required data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" data-protonpass-ignore="true"></div>
                 <div class="field s3"><label for="f-prenom">Prénom</label><input class="inp" id="f-prenom" autocomplete="off" autocapitalize="words" placeholder="Jean" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" data-protonpass-ignore="true"></div>
-                <div class="field s2"><label for="f-age">Âge</label><input class="inp" id="f-age" type="number" inputmode="numeric" min="0" max="120" placeholder="ans" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" data-protonpass-ignore="true"></div>
-                <div class="field s2"><label for="f-box">Box / poste</label><input class="inp" id="f-box" autocomplete="off" placeholder="3" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" data-protonpass-ignore="true"></div>
-                <div class="field s2"><label for="f-arr">Arrivée</label><input class="inp" id="f-arr" type="time" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" data-protonpass-ignore="true"></div>
+                <div class="field s3"><label for="f-age">Âge</label><input class="inp" id="f-age" type="number" inputmode="numeric" min="0" max="120" placeholder="ans" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" data-protonpass-ignore="true"></div>
+                <div class="field s3"><label for="f-arr">Arrivée</label><input class="inp" id="f-arr" type="time" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" data-protonpass-ignore="true"></div>
+                <div class="field">
+                    <span class="lbl" id="lbl-box">Box</span>
+                    <div class="box-pick" role="radiogroup" aria-labelledby="lbl-box" id="f-box-pick"></div>
+                </div>
                 <div class="field"><label for="f-interv">Intervention</label><input class="inp" id="f-interv" autocomplete="off" placeholder="Ex. PTH droite, cholécystectomie cœlio…" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" data-protonpass-ignore="true"></div>
                 <div class="field">
                     <span class="lbl" id="lbl-min">Surveillance minimale en SSPI</span>
@@ -810,7 +1031,7 @@ textarea.inp { resize: vertical; line-height: 1.5; min-height: 6.5rem; }
             </div>
         </div>
         <div class="unified-modal-actions">
-            <button type="button" class="notes-edit-btn" data-act="edit" aria-label="Modifier les informations" title="Modifier les informations"><i class="fas fa-pen"></i></button>
+            <button type="button" class="notes-edit-btn" data-act="edit" aria-label="Modifier les informations"><i class="fas fa-pen"></i></button>
             <button type="button" class="notes-close-btn" data-close aria-label="Fermer"><i class="fas fa-times"></i></button>
         </div>
     </div>
@@ -819,8 +1040,10 @@ textarea.inp { resize: vertical; line-height: 1.5; min-height: 6.5rem; }
         <div class="jump">
             <button type="button" class="chip" data-jump="blk-trans">Transmission</button>
             <button type="button" class="chip" data-jump="blk-surv">À surveiller</button>
+            <button type="button" class="chip" data-jump="blk-notes">Notes</button>
             <button type="button" class="chip" data-jump="blk-avoir">À voir</button>
             <button type="button" class="chip" data-jump="blk-tasks">Tâches</button>
+            <button type="button" class="chip" data-jump="blk-presc">Prescriptions</button>
             <button type="button" class="chip" data-jump="blk-ald">Aldrete</button>
         </div>
         <div class="pt-detail">
@@ -850,10 +1073,11 @@ textarea.inp { resize: vertical; line-height: 1.5; min-height: 6.5rem; }
                 <div>
                     <label class="ready-row">
                         <span class="switch"><input type="checkbox" id="pt-ready"><span class="trk"></span></span>
-                        <span class="rr-txt"><span class="rr-title">Prêt à remonter</span><span class="rr-sub" id="pt-ready-sub" style="display:block">Sortie validée, peut remonter dans les étages</span></span>
+                        <span class="rr-txt"><span class="rr-title">Prêt à remonter <span class="rr-signe">(signé)</span></span><span class="rr-sub" id="pt-ready-sub" style="display:block">Sortie validée, peut remonter dans les étages</span></span>
                         <i class="fas fa-door-open" style="color:var(--st-ready)"></i>
                     </label>
                     <input class="inp inline-inp" id="pt-service" data-field="service" placeholder="Service de destination (ex. Ortho 3e)" autocomplete="off" aria-label="Service de destination" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" data-protonpass-ignore="true">
+                    <button type="button" class="btn btn-ghost tx-btn" data-act="tx-open"><i class="fas fa-file-export"></i> Transmission de sortie</button>
                 </div>
 
                 <div class="blk" id="blk-trans" style="--c: var(--primary)">
@@ -867,6 +1091,11 @@ textarea.inp { resize: vertical; line-height: 1.5; min-height: 6.5rem; }
                     <div class="chips" data-chips="surveillance"></div>
                     <textarea class="inp grow" id="pt-surveillance" data-field="surveillance" placeholder="Complications à surveiller : saignement, douleur, NVPO, hémodynamique…" aria-label="À surveiller" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" data-protonpass-ignore="true"></textarea>
                 </div>
+
+                <div class="blk" id="blk-notes" style="--c: var(--gray-500)">
+                    <div class="blk-title"><span class="ico"><i class="fas fa-note-sticky"></i></span>Notes<span class="save-dot" data-dot="notes"><i class="fas fa-check"></i> enregistré</span></div>
+                    <textarea class="inp grow" id="pt-notes" data-field="notes" placeholder="Notes libres : famille prévenue, contexte, à dire à l'étage…" aria-label="Notes" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" data-protonpass-ignore="true"></textarea>
+                </div>
             </div>
 
             <div class="col">
@@ -877,10 +1106,9 @@ textarea.inp { resize: vertical; line-height: 1.5; min-height: 6.5rem; }
                         <div class="seg cats mini" role="radiogroup" aria-label="Type" id="avoir-cats"></div>
                         <div class="add-line">
                             <input class="inp" name="text" placeholder="Ex. NFS, iono, lactates" aria-label="Détail" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" data-protonpass-ignore="true">
-                            <input class="inp time" name="due" type="time" aria-label="Disponible vers (facultatif)" title="Disponible vers (facultatif)" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" data-protonpass-ignore="true">
                             <button type="submit" class="btn-add" aria-label="Ajouter à voir"><i class="fas fa-plus"></i></button>
                         </div>
-                        <div class="hint">L'heure est facultative : l'alerte devient rouge une fois l'heure passée.</div>
+                        <div class="due-row"><span class="lbl" id="lbl-due">Disponible</span><div class="seg mini" role="radiogroup" aria-labelledby="lbl-due" id="avoir-due"></div></div>
                     </form>
                 </div>
 
@@ -893,6 +1121,22 @@ textarea.inp { resize: vertical; line-height: 1.5; min-height: 6.5rem; }
                             <input class="inp" name="text" placeholder="Ex. Prescrire bio de contrôle" aria-label="Nouvelle tâche" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" data-protonpass-ignore="true">
                             <button type="submit" class="btn-add" aria-label="Ajouter la tâche"><i class="fas fa-plus"></i></button>
                         </div>
+                        <div class="due-row"><span class="lbl" id="lbl-rem"><i class="fas fa-bell"></i> Rappel</span><div class="seg mini" role="radiogroup" aria-labelledby="lbl-rem" data-rem="rem"></div></div>
+                    </form>
+                </div>
+
+                <div class="blk" id="blk-presc" style="--c: #0ea5e9">
+                    <div class="blk-title"><span class="ico"><i class="fas fa-prescription-bottle-medical"></i></span>Prescriptions<span class="cnt" id="presc-cnt"></span></div>
+                    <ul class="chk-list" id="presc-list"></ul>
+                    <form class="add-form" id="presc-form" autocomplete="off">
+                        <div class="chips" id="presc-chips"></div>
+                        <div class="presc-line">
+                            <input class="inp" name="name" placeholder="Médicament" aria-label="Médicament" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" data-protonpass-ignore="true">
+                            <input class="inp" name="dose" placeholder="Dose (ex. 1 g IV)" aria-label="Dose" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" data-protonpass-ignore="true">
+                            <input class="inp" name="qty" placeholder="Qté" aria-label="Quantité" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" data-protonpass-ignore="true">
+                            <button type="submit" class="btn-add" aria-label="Ajouter la prescription"><i class="fas fa-plus"></i></button>
+                        </div>
+                        <div class="hint">Touchez un médicament : la dose usuelle est proposée, modifiable avant d'ajouter. Cochez quand c'est administré.</div>
                     </form>
                 </div>
 
@@ -911,6 +1155,93 @@ textarea.inp { resize: vertical; line-height: 1.5; min-height: 6.5rem; }
         <button type="button" class="tpx-btn tpx-btn-danger only-arch" data-act="purge-open"><i class="fas fa-trash-can"></i> Supprimer</button>
         <button type="button" class="tpx-btn only-arch" data-act="restore-open"><i class="fas fa-rotate-left"></i> Remettre en SSPI</button>
         <button type="button" class="tpx-btn tpx-btn-primary" data-close><i class="fas fa-check"></i> Terminé</button>
+    </div>
+</dialog>
+
+<!-- Annuaire et liens du service -->
+<dialog class="dlg wide" id="dlg-annu" aria-labelledby="annu-title">
+    <div class="unified-modal-header">
+        <div class="unified-modal-title">
+            <div class="unified-modal-icon"><i class="fas fa-address-book"></i></div>
+            <div class="unified-modal-text">
+                <h1 class="unified-modal-heading" id="annu-title">Annuaire</h1>
+                <div class="unified-modal-sub" id="annu-sub">Numéros utiles et liens du service</div>
+            </div>
+        </div>
+        <div class="unified-modal-actions">
+            <button type="button" class="notes-edit-btn" data-act="annu-edit" aria-label="Modifier l'annuaire" aria-pressed="false"><i class="fas fa-pen"></i></button>
+            <button type="button" class="notes-close-btn" data-close aria-label="Fermer"><i class="fas fa-times"></i></button>
+        </div>
+    </div>
+    <div class="dlg-body">
+        <div class="annu-links">
+            <button type="button" class="annu-link" data-act="link" data-link="drive"><span class="al-ico" style="--c:#0f9d58"><i class="fas fa-folder-open"></i></span><span class="al-txt"><b>Drive du service</b><small data-link-sub="drive">Ajouter le lien</small></span><i class="fas fa-arrow-up-right-from-square al-go"></i></button>
+            <button type="button" class="annu-link" data-act="link" data-link="ia"><span class="al-ico" style="--c:#d97757"><i class="fas fa-robot"></i></span><span class="al-txt"><b>IA protocoles HEGP</b><small data-link-sub="ia">Ajouter le lien</small></span><i class="fas fa-arrow-up-right-from-square al-go"></i></button>
+            <button type="button" class="annu-link" data-act="annu-pdf"><span class="al-ico" style="--c:#dc2626"><i class="fas fa-file-pdf"></i></span><span class="al-txt"><b>Fiche des téléphones</b><small id="annu-pdf-sub">Importer la fiche PDF</small></span><i class="fas fa-arrow-up-right-from-square al-go"></i></button>
+        </div>
+        <div class="annu-search">
+            <i class="fas fa-magnifying-glass"></i>
+            <input class="inp" id="annu-q" type="search" placeholder="Service, nom, numéro…" aria-label="Rechercher dans l'annuaire" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" data-protonpass-ignore="true">
+        </div>
+        <div class="annu-tools" id="annu-tools">
+            <button type="button" class="btn btn-ghost btn-sm" data-act="annu-add"><i class="fas fa-plus"></i> Ajouter un numéro</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-act="annu-import"><i class="fas fa-file-import"></i> Importer un fichier</button>
+        </div>
+        <div id="annu-list"></div>
+        <input type="file" id="annu-file" accept=".json,.pdf,application/json,application/pdf" hidden>
+    </div>
+    <div class="help-modal-footer">
+        <button type="button" class="tpx-btn tpx-btn-primary" data-close><i class="fas fa-check"></i> Terminé</button>
+    </div>
+</dialog>
+
+<!-- Numéro de l'annuaire / lien -->
+<dialog class="dlg narrow" id="dlg-num" aria-labelledby="num-title">
+    <form id="num-form" novalidate autocomplete="off">
+        <div class="unified-modal-header">
+            <div class="unified-modal-title">
+                <div class="unified-modal-icon"><i class="fas fa-phone" id="num-icon"></i></div>
+                <h1 class="unified-modal-heading" id="num-title">Ajouter un numéro</h1>
+            </div>
+            <button type="button" class="notes-close-btn" data-close aria-label="Fermer"><i class="fas fa-times"></i></button>
+        </div>
+        <div class="dlg-body">
+            <div class="form-grid" id="num-entry">
+                <div class="field"><label for="num-sec">Rubrique</label><input class="inp" id="num-sec" list="num-secs" placeholder="Ex. Laboratoires" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" data-protonpass-ignore="true"><datalist id="num-secs"></datalist></div>
+                <div class="field"><label for="num-label">Service / personne</label><input class="inp" id="num-label" placeholder="Ex. Labo de garde" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" data-protonpass-ignore="true"></div>
+                <div class="field"><label for="num-num">Numéro(s)</label><input class="inp" id="num-num" inputmode="tel" placeholder="Ex. 52214 / 01 56 09 20 00" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" data-protonpass-ignore="true"></div>
+            </div>
+            <div class="form-grid" id="num-link" hidden>
+                <div class="field"><label for="num-url" id="num-url-lbl">Lien</label><input class="inp" id="num-url" type="url" inputmode="url" placeholder="https://…" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" data-protonpass-ignore="true"><span class="hint" id="num-url-hint"></span></div>
+            </div>
+            <div class="err-msg" id="num-err" aria-live="polite"></div>
+        </div>
+        <div class="help-modal-footer">
+            <button type="button" class="tpx-btn" data-close>Annuler</button>
+            <button type="submit" class="tpx-btn tpx-btn-primary"><i class="fas fa-check"></i> Enregistrer</button>
+        </div>
+    </form>
+</dialog>
+
+<!-- Transmission de sortie -->
+<dialog class="dlg" id="dlg-tx" aria-labelledby="tx-title">
+    <div class="unified-modal-header">
+        <div class="unified-modal-title">
+            <div class="unified-modal-icon"><i class="fas fa-file-export"></i></div>
+            <div class="unified-modal-text">
+                <h1 class="unified-modal-heading" id="tx-title">Transmission de sortie</h1>
+                <div class="unified-modal-sub" id="tx-sub"></div>
+            </div>
+        </div>
+        <button type="button" class="notes-close-btn" data-close aria-label="Fermer"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="dlg-body">
+        <textarea class="inp tx-text" id="tx-text" aria-label="Texte de la transmission (modifiable avant de copier)" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" data-protonpass-ignore="true"></textarea>
+        <div class="hint" style="margin-top:.5rem">Résumé fabriqué à partir de la fiche. Vous pouvez le retoucher ici avant de le copier (la fiche n'est pas modifiée).</div>
+    </div>
+    <div class="help-modal-footer">
+        <button type="button" class="tpx-btn" id="tx-share" hidden><i class="fas fa-share-nodes"></i> Partager</button>
+        <button type="button" class="tpx-btn tpx-btn-primary" id="tx-copy"><i class="fas fa-copy"></i> Copier</button>
     </div>
 </dialog>
 
@@ -987,7 +1318,7 @@ const upperName = p => (p.nom || '').toUpperCase();
 const fullName = p => (upperName(p) + (p.prenom ? ' ' + p.prenom : '')).trim() || 'Patient';
 
 /* Surveillance minimale : 1 h par défaut, pas de 15 min avec − / +, pastilles présélectionnées */
-const DUR_PRESETS = [60, 90, 120, 210, 240, 360];
+const DUR_PRESETS = [60, 90, 120, 180, 240, 360];
 const DUR_STEP = 15, DUR_MIN = 15, DUR_MAX = 24 * 60, DUR_DEFAULT = 60;
 const durLabel = m => m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + pad(m % 60) : '');
 
@@ -1012,6 +1343,14 @@ function aldreteOf(p) {
     const complete = vals.length === ALDRETE.length;
     return { n: vals.length, score, complete, started: vals.length > 0, ok: complete && score >= ALD_MIN_OK, extras: ALD_EXTRA.filter(x => a['x_' + x.k]).length, at: a.at || null };
 }
+/* Boxes de la SSPI, disposés comme dans la salle */
+const PLAN_LEFT = ['Déchoc 1', '8', '7', '6', '5', '4', '3', '2', '1'];
+const PLAN_RIGHT = ['Déchoc 2', '9', '10', '11', '12'];
+const ALL_BOXES = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', 'Déchoc 1', 'Déchoc 2'];
+const boxLabel = b => /^\d+$/.test(String(b).trim()) ? 'Box ' + String(b).trim() : String(b);
+const ANNU_PDF_ID = 'annuaire-pdf';   /* fiche PDF des téléphones (base64), même collection */
+const ANNU_ID = 'annuaire';       /* annuaire et liens (Drive, IA), même collection : protégé par les mêmes règles */
+const REM_OPTIONS = [[0, 'Aucun'], [15, '15 min'], [30, '30 min'], [60, '1 h'], [120, '2 h']];
 const GEN_ID = 'general-tasks';   /* document des tâches générales (non liées à un patient), même collection */
 const CATS = [
     { k: 'bio', label: 'Bio', icon: 'fa-vial' },
@@ -1022,6 +1361,13 @@ const CATS = [
     { k: 'autre', label: 'Autre', icon: 'fa-eye' }
 ];
 const catOf = k => CATS.find(c => c.k === k) || CATS[CATS.length - 1];
+const MEDS = [
+    ['Paracétamol', '1 g IV'], ['Néfopam', '20 mg IV'], ['Kétoprofène', '100 mg IV'], ['Morphine', '2 mg IV (titration)'],
+    ['Tramadol', '100 mg IV'], ['Oxycodone', '5 mg PO'], ['Kétamine', '10 mg IV'], ['Ondansétron', '4 mg IV'],
+    ['Dropéridol', '0,625 mg IV'], ['Dexaméthasone', '4 mg IV'], ['Naloxone', '0,04 mg IV'], ['Sugammadex', '200 mg IV'],
+    ['Éphédrine', '6 mg IV'], ['Phényléphrine', '50 µg IV'], ['Atropine', '0,5 mg IV'], ['Furosémide', '20 mg IV'],
+    ['Insuline rapide', 'UI SC'], ['G30 %', '1 ampoule IV']
+];
 const CHIPS = {
     transmission: ['ASA :', 'ATCD :', 'Allergie :', 'AG', 'ALR :', 'Rachi', 'IOT', 'ML', 'Intubation difficile', 'Remplissage :', 'Saignement :', 'Transfusion :', 'Vasopresseurs :', 'Antibioprophylaxie :', 'Morphine :', 'Kétamine', 'Dexaméthasone', 'Réversion curares :', 'Incident :', 'Drains / redons :', 'Sonde urinaire'],
     surveillance: ['Douleur / EVA', 'NVPO', 'Saignement / redons', 'Hémodynamique', 'SpO₂ / respiratoire', 'Réveil / curarisation', 'Globe vésical', 'Diurèse', 'Glycémie', 'Température', 'Pansement', 'Neuro / motricité', 'Kaliémie', 'Hb de contrôle'],
@@ -1075,7 +1421,7 @@ function setSync(state) {
     };
     const [cls, ic, txt, title] = map[state] || map.connecting;
     syncEl.className = 'sync-ind ' + cls;
-    syncEl.title = title;
+    syncEl.setAttribute('aria-label', title);
     syncEl.innerHTML = `<i class="fas ${ic}"></i><span class="sync-txt">${txt}</span>`;
 }
 addEventListener('online', () => setSync(lastSync === 'offline' ? 'pending' : lastSync));
@@ -1240,6 +1586,8 @@ let detailId = null;
 let editingId = null;
 let general = null;   /* { kind: 'general', tasks: { id: { text, done, doneAt, createdAt } } } */
 let prevAlertCount = -1;
+let annuPdf = null;   /* { kind: 'pdf', name, data (base64), size, at } */
+let annu = null;   /* { kind: 'annuaire', entries: { id: { sec, label, num, order, fav } }, links: { drive, ia } } */
 let archived = new Map();   /* patients sortis (archived: true), même collection */
 const getPt = id => patients.get(id) || archived.get(id);
 
@@ -1254,11 +1602,14 @@ const sortedPatients = () => [...patients.entries()].sort((a, b) => (a[1].arriva
 const entriesOf = o => Object.entries(o || {}).sort((a, b) => (a[1].createdAt || 0) - (b[1].createdAt || 0));
 
 function computeAlerts(now = Date.now()) {
-    const ready = [], evaluate = [], avoirNow = [], avoirLater = [];
+    const ready = [], evaluate = [], avoirNow = [], avoirLater = [], remDue = [], remLater = [];
+    const addRem = (id, p, tasks) => { for (const [k, t] of entriesOf(tasks)) if (t.remindAt && !t.done) (t.remindAt <= now ? remDue : remLater).push({ id, p, k, t }); };
+    addRem(GEN_ID, null, general?.tasks);
     for (const [id, p] of sortedPatients()) {
         const t = timing(p, now);
         if (p.ready) ready.push({ id, p, t });
         else if (t.st !== 'surv') evaluate.push({ id, p, t });
+        addRem(id, p, p.tasks);
         for (const [k, a] of entriesOf(p.avoir)) {
             if (a.done) continue;
             (a.due && a.due > now ? avoirLater : avoirNow).push({ id, p, k, a });
@@ -1266,7 +1617,9 @@ function computeAlerts(now = Date.now()) {
     }
     avoirNow.sort((x, y) => (x.a.due || x.a.createdAt || 0) - (y.a.due || y.a.createdAt || 0));
     avoirLater.sort((x, y) => x.a.due - y.a.due);
-    return { ready, evaluate, avoirNow, avoirLater };
+    remDue.sort((x, y) => x.t.remindAt - y.t.remindAt);
+    remLater.sort((x, y) => x.t.remindAt - y.t.remindAt);
+    return { ready, evaluate, avoirNow, avoirLater, remDue, remLater };
 }
 
 /* ─────────────── Rendu : patients ─────────────── */
@@ -1287,17 +1640,19 @@ function renderPatients(now) {
         const late = avoir.filter(([, a]) => !a.due || a.due <= now).length;
         const tasks = entriesOf(p.tasks);
         const tDone = tasks.filter(([, x]) => x.done).length;
+        const presc = entriesOf(p.presc);
         const meta = esc([p.age ? p.age + ' ans' : '', p.intervention || ''].filter(Boolean).join(' · ')) || '<span style="color:var(--gray-400)">Intervention non renseignée</span>';
         return `<button type="button" class="pt-card st-${t.st}${p.ready ? ' is-ready' : ''}" data-open="${esc(id)}" data-key="${esc(id)}">
-            <div class="pt-top">${p.box ? `<span class="pt-box">Box ${esc(p.box)}</span>` : '<span></span>'}<span class="st-chip"><i class="fas ${ST_ICON[t.st]}"></i>${ST_LABEL[t.st]}</span></div>
+            <div class="pt-top">${p.box ? `<span class="pt-box">${esc(boxLabel(p.box))}</span>` : '<span></span>'}<span class="st-chip"><i class="fas ${ST_ICON[t.st]}"></i>${ST_LABEL[t.st]}</span></div>
             <div class="pt-name">${esc(upperName(p))} <span>${esc(p.prenom || '')}</span></div>
             <div class="pt-meta">${meta}</div>
             <div class="pt-time"><i class="far fa-clock"></i><b>${fmtDur(t.el)}</b><span>depuis ${fmtTime(p.arrivalAt)} · min. ${fmtDur(t.min)}</span></div>
             <div class="bar"><span style="width:${t.pct}%"></span></div>
-            ${(p.ready || avoir.length || tasks.length || ald.started) ? `<div class="pt-foot">
-                ${p.ready ? `<span class="pt-tag ready"><i class="fas fa-door-open"></i>Prêt à remonter${p.service ? ' · ' + esc(p.service) : ''}</span>` : ''}
+            ${(p.ready || avoir.length || tasks.length || presc.length || ald.started) ? `<div class="pt-foot">
+                ${p.ready ? `<span class="pt-tag ready"><i class="fas fa-door-open"></i>Prêt à remonter (signé)${p.service ? ' · ' + esc(p.service) : ''}</span>` : ''}
                 ${avoir.length ? `<span class="pt-tag ${late ? 'warn' : ''}"><i class="fas fa-eye"></i>${avoir.length} à voir</span>` : ''}
-                ${tasks.length ? `<span class="pt-tag"><i class="fas fa-list-check"></i>${tDone}/${tasks.length}</span>` : ''}
+                ${tasks.length ? `<span class="pt-tag ${tDone === tasks.length ? 'good' : ''}"><i class="fas fa-list-check"></i>${tDone === tasks.length ? (tasks.length > 1 ? 'Toutes les tâches faites' : 'Tâche faite') : `${tDone}/${tasks.length} tâche${tDone > 1 ? 's' : ''} faite${tDone > 1 ? 's' : ''}`}</span>` : ''}
+                ${presc.length ? `<span class="pt-tag ${presc.every(([, x]) => x.done) ? 'good' : ''}"><i class="fas fa-prescription-bottle-medical"></i>${presc.filter(([, x]) => x.done).length}/${presc.length} administré${presc.length > 1 ? 's' : ''}</span>` : ''}
                 ${ald.started ? `<span class="pt-tag ${ald.ok ? 'good' : (ald.complete ? 'warn' : '')}"><i class="fas fa-clipboard-check"></i>Aldrete ${ald.complete ? ald.score + '/10' : ald.n + '/5'}</span>` : ''}
             </div>` : ''}
         </button>`;
@@ -1313,26 +1668,35 @@ function avoirRow({ id, p, k, a }, now) {
         <button type="button" class="chk" data-act="toggle-avoir" data-id="${esc(id)}" data-k="${esc(k)}" aria-label="Marquer comme vu"><i class="fas fa-check"></i></button>
         <div class="row-main" data-open="${esc(id)}">
             <div class="row-title"><span class="cat cat-${c.k}"><i class="fas ${c.icon}"></i>${c.label}</span> ${esc(a.text || '')}</div>
-            <div class="row-sub ${late ? 'late' : ''}"><span class="who">${esc(fullName(p))}</span>${p.box ? ' · Box ' + esc(p.box) : ''} · ${sub}</div>
+            <div class="row-sub ${late ? 'late' : ''}"><span class="who">${esc(fullName(p))}</span>${p.box ? ' · ' + esc(boxLabel(p.box)) : ''} · ${sub}</div>
         </div>
+    </li>`;
+}
+function remRow({ id, p, k, t }, now) {
+    const late = t.remindAt <= now;
+    return `<li class="row" data-key="m-${esc(id)}-${esc(k)}">
+        <button type="button" class="chk" data-act="toggle-task" data-id="${esc(id)}" data-k="${esc(k)}" aria-label="Marquer comme fait"><i class="fas fa-check"></i></button>
+        <div class="row-main" ${p ? `data-open="${esc(id)}"` : 'style="cursor:default"'}><div class="row-title">${esc(t.text)}</div><div class="row-sub ${late ? 'late' : ''}">${p ? `<span class="who">${esc(fullName(p))}</span>${p.box ? ' · ' + esc(boxLabel(p.box)) : ''}` : 'Tâche générale'} · <i class="fas fa-bell"></i> ${late ? 'rappel de ' + fmtTime(t.remindAt) : `à ${fmtTime(t.remindAt)} (dans ${fmtDur(t.remindAt - now)})`}</div></div>
     </li>`;
 }
 function renderAlerts(now, al) {
     const wrap = $('#alerts-wrap');
-    const { ready, evaluate, avoirNow, avoirLater } = al;
-    if (!ready.length && !evaluate.length && !avoirNow.length && !avoirLater.length) {
+    const { ready, evaluate, avoirNow, avoirLater, remDue, remLater } = al;
+    if (!ready.length && !evaluate.length && !avoirNow.length && !avoirLater.length && !remDue.length && !remLater.length) {
         renderInto(wrap, `<div class="empty" data-key="empty"><div class="empty-ico" style="color:var(--success);background:var(--success-light)"><i class="fas fa-check-double"></i></div><h3>Rien à signaler</h3><p>Les patients prêts à sortir et les résultats à voir apparaîtront ici.</p></div>`);
         return;
     }
     const sec = (title, icon, color, count, body) => `<div class="section-card" data-key="s-${icon}"><div class="section-header"><div class="section-title" style="--c:${color}"><span class="ico"><i class="fas ${icon}"></i></span>${title}</div><span class="section-count">${count}</span></div><ul class="row-list">${body}</ul></div>`;
     let h = '';
-    if (ready.length) h += sec('Prêts à remonter', 'fa-door-open', 'var(--st-ready)', ready.length, ready.map(({ id, p }) => `<li class="row" data-key="r-${esc(id)}">
-        <div class="row-main" data-open="${esc(id)}"><div class="row-title"><span class="who">${esc(fullName(p))}</span>${p.box ? ' · Box ' + esc(p.box) : ''}</div><div class="row-sub">${p.service ? 'Remonte en ' + esc(p.service) : 'Service non renseigné'}${p.readyAt ? ' · prêt depuis ' + fmtDur(now - p.readyAt) : ''}</div></div>
-        <div class="row-actions"><button type="button" class="btn btn-danger btn-sm" data-act="discharge" data-id="${esc(id)}"><i class="fas fa-right-from-bracket"></i> Sortie</button></div></li>`).join(''));
+    if (remDue.length) h += sec('Rappels', 'fa-bell', 'var(--warning)', remDue.length, remDue.map(x => remRow(x, now)).join(''));
+    if (ready.length) h += sec('Prêts à remonter (signés)', 'fa-door-open', 'var(--st-ready)', ready.length, ready.map(({ id, p }) => `<li class="row" data-key="r-${esc(id)}">
+        <div class="row-main" data-open="${esc(id)}"><div class="row-title"><span class="who">${esc(fullName(p))}</span>${p.box ? ' · ' + esc(boxLabel(p.box)) : ''}</div><div class="row-sub">${p.service ? 'Remonte en ' + esc(p.service) : 'Service non renseigné'}${p.readyAt ? ' · prêt depuis ' + fmtDur(now - p.readyAt) : ''}</div></div>
+        <div class="row-actions"><button type="button" class="btn btn-ghost btn-sm" data-act="tx" data-id="${esc(id)}" aria-label="Transmission de sortie"><i class="fas fa-file-export"></i><span class="btn-txt"> Transmission</span></button><button type="button" class="btn btn-danger btn-sm" data-act="discharge" data-id="${esc(id)}"><i class="fas fa-right-from-bracket"></i> Sortie</button></div></li>`).join(''));
     if (evaluate.length) h += sec('Sortie à évaluer', 'fa-circle-check', 'var(--st-ok)', evaluate.length, evaluate.map(({ id, p, t }) => { const ald = aldreteOf(p); return `<li class="row" data-key="e-${esc(id)}">
-        <div class="row-main" data-open="${esc(id)}"><div class="row-title"><span class="who">${esc(fullName(p))}</span>${p.box ? ' · Box ' + esc(p.box) : ''}</div><div class="row-sub" style="color:var(--st-${t.st})">Surveillance min. (${fmtDur(t.min)}) atteinte depuis ${fmtDur(now - t.reachAt)} · ${ald.complete ? 'Aldrete ' + ald.score + '/10' + (ald.ok ? ' ✓' : ' (≥ 9 requis)') : 'Aldrete à faire'}</div></div>
+        <div class="row-main" data-open="${esc(id)}"><div class="row-title"><span class="who">${esc(fullName(p))}</span>${p.box ? ' · ' + esc(boxLabel(p.box)) : ''}</div><div class="row-sub" style="color:var(--st-${t.st})">Surveillance min. (${fmtDur(t.min)}) atteinte depuis ${fmtDur(now - t.reachAt)} · ${ald.complete ? 'Aldrete ' + ald.score + '/10' + (ald.ok ? ' ✓' : ' (≥ 9 requis)') : 'Aldrete à faire'}</div></div>
         <div class="row-actions"><button type="button" class="btn btn-ghost btn-sm" data-act="mark-ready" data-id="${esc(id)}"><i class="fas fa-check"></i> Prêt</button></div></li>`; }).join(''));
     if (avoirNow.length) h += sec('Résultats à voir', 'fa-eye', 'var(--danger)', avoirNow.length, avoirNow.map(x => avoirRow(x, now)).join(''));
+    if (remLater.length) h += sec('Rappels à venir', 'fa-hourglass-half', 'var(--gray-500)', remLater.length, remLater.map(x => remRow(x, now)).join(''));
     if (avoirLater.length) h += sec('Plus tard', 'fa-clock', 'var(--gray-500)', avoirLater.length, avoirLater.map(x => avoirRow(x, now)).join(''));
     renderInto(wrap, h);
 }
@@ -1348,7 +1712,7 @@ function orderTasks(o) {
 function taskRow(ownerId, k, t, openable) {
     return `<li class="row ${t.done ? 'done' : ''}" data-key="${esc(ownerId)}-${esc(k)}">
         <button type="button" class="chk ${t.done ? 'on' : ''}" data-act="toggle-task" data-id="${esc(ownerId)}" data-k="${esc(k)}" aria-label="${t.done ? 'Marquer à faire' : 'Marquer comme fait'}"><i class="fas fa-check"></i></button>
-        <div class="row-main" ${openable ? `data-open="${esc(ownerId)}"` : ''} style="${openable ? '' : 'cursor:default'}"><div class="row-title">${esc(t.text)}</div>${t.done && t.doneAt ? `<div class="row-sub">Fait à ${fmtTime(t.doneAt)}</div>` : ''}</div>
+        <div class="row-main" ${openable ? `data-open="${esc(ownerId)}"` : ''} style="${openable ? '' : 'cursor:default'}"><div class="row-title">${esc(t.text)}</div>${t.done && t.doneAt ? `<div class="row-sub">Fait à ${fmtTime(t.doneAt)}</div>` : (t.remindAt ? `<div class="row-sub ${t.remindAt <= Date.now() ? 'late' : ''}"><i class="fas fa-bell"></i> Rappel ${fmtTime(t.remindAt)}</div>` : '')}</div>
         <button type="button" class="del" data-act="del-task" data-id="${esc(ownerId)}" data-k="${esc(k)}" aria-label="Supprimer la tâche"><i class="fas fa-trash-can"></i></button>
     </li>`;
 }
@@ -1364,12 +1728,95 @@ function renderTodo() {
     const wrap = $('#todo-wrap');
     const groups = sortedPatients().map(([id, p]) => ({ id, p, t: orderTasks(p.tasks) })).filter(x => x.t.list.length);
     if (!groups.length) {
-        renderInto(wrap, `<p class="hint" data-key="empty" style="text-align:center;padding:.5rem 0 1rem">Les tâches liées à un patient s'ajoutent depuis sa fiche (prescription, appel, contrôle…).</p>`);
+        renderInto(wrap, '');
         return;
     }
-    renderInto(wrap, groups.map(x => `<div class="section-card" data-key="g-${esc(x.id)}"><div class="section-header" data-open="${esc(x.id)}" style="cursor:pointer"><div class="section-title" style="--c:var(--success)"><span class="ico"><i class="fas fa-user"></i></span>${esc(fullName(x.p))}${x.p.box ? `<span class="pt-box">Box ${esc(x.p.box)}</span>` : ''}</div><span class="section-count">${x.t.todo.length ? x.t.todo.length + ' à faire' : 'Tout est fait'}</span></div><ul class="row-list">` +
+    renderInto(wrap, groups.map(x => `<div class="section-card" data-key="g-${esc(x.id)}"><div class="section-header" data-open="${esc(x.id)}" style="cursor:pointer"><div class="section-title" style="--c:var(--success)"><span class="ico"><i class="fas fa-user"></i></span>${esc(fullName(x.p))}${x.p.box ? `<span class="pt-box">${esc(boxLabel(x.p.box))}</span>` : ''}</div><span class="section-count">${x.t.todo.length ? x.t.todo.length + ' à faire' : 'Tout est fait'}</span></div><ul class="row-list">` +
         x.t.list.map(([k, t]) => taskRow(x.id, k, t, true)).join('') + `</ul></div>`).join(''));
 }
+
+/* ─────────────── Choix du box (formulaire) ─────────────── */
+function boxOccupants(exceptId) {
+    const m = new Map();
+    for (const [id, p] of patients) { if (id === exceptId || !p.box) continue; const k = String(p.box).trim(); if (!m.has(k)) m.set(k, []); m.get(k).push(p); }
+    return m;
+}
+function renderBoxPick(current, editId) {
+    const occ = boxOccupants(editId);
+    const cur = String(current || '').trim();
+    const opts = ALL_BOXES.slice();
+    if (cur && !opts.includes(cur)) opts.push(cur);   /* ancienne saisie libre : gardée */
+    const lbl = b => (/^\d+$/.test(b) ? b : b);
+    $('#f-box-pick').innerHTML = opts.map((b, i) => {
+        const who = occ.get(b);
+        return `<input type="radio" name="fbox" id="fbox-${i}" value="${esc(b)}" ${b === cur ? 'checked' : ''}><label for="fbox-${i}" class="${/^\d+$/.test(b) ? '' : 'wide'} ${who ? 'busy' : ''}">${esc(lbl(b))}${who ? `<small>${esc(upperName(who[0]) || 'occupé')}</small>` : ''}</label>`;
+    }).join('') + `<input type="radio" name="fbox" id="fbox-none" value="" ${cur ? '' : 'checked'}><label for="fbox-none" class="none">Sans box</label>`;
+}
+
+/* ─────────────── Rendu : plan de salle ─────────────── */
+function planTile(box, list, now, col, row) {
+    const pos = `grid-column:${col};grid-row:${row}`;
+    const dechoc = !/^\d+$/.test(box);
+    if (!list.length) return `<button type="button" class="plan-box free${dechoc ? ' dechoc' : ''}" style="${pos}" data-act="new-in-box" data-box="${esc(box)}" data-key="b-${esc(box)}"><span class="pb-num">${esc(boxLabel(box))}</span><small><i class="fas fa-plus"></i> Libre</small></button>`;
+    const [id, p] = list[0];
+    const t = timing(p, now);
+    const avoir = entriesOf(p.avoir).filter(([, a]) => !a.done);
+    const late = avoir.filter(([, a]) => !a.due || a.due <= now).length;
+    const rem = entriesOf(p.tasks).filter(([, x]) => !x.done && x.remindAt && x.remindAt <= now).length;
+    const ald = aldreteOf(p);
+    return `<button type="button" class="plan-box st-${t.st}${p.ready ? ' is-ready' : ''}${dechoc ? ' dechoc' : ''}" style="${pos}" data-open="${esc(id)}" data-key="b-${esc(box)}">
+        <div class="pb-top"><span class="pb-num">${esc(boxLabel(box))}</span><span class="pb-tags">${p.ready ? '<span class="pb-tag ready"><i class="fas fa-door-open"></i>Signé</span>' : ''}${rem ? `<span class="pb-tag rem"><i class="fas fa-bell"></i>${rem}</span>` : ''}${late ? `<span class="pb-tag warn"><i class="fas fa-eye"></i>${late}</span>` : ''}${ald.complete ? `<span class="pb-tag">A ${ald.score}</span>` : ''}</span></div>
+        <div class="pb-name">${esc(upperName(p))} <span>${esc(p.prenom || '')}</span></div>
+        <div class="pb-meta">${esc(p.intervention || '')}</div>
+        <div class="pb-time"><b>${fmtDur(t.el)}</b><span>min. ${fmtDur(t.min)}</span></div>
+        <div class="bar pb-bar"><span style="width:${t.pct}%"></span></div>
+        ${list.length > 1 ? `<span class="pb-more">+${list.length - 1}</span>` : ''}
+    </button>`;
+}
+function renderPlan(now, al) {
+    const byBox = new Map(), nobox = [];
+    for (const [id, p] of sortedPatients()) {
+        const k = String(p.box || '').trim();
+        if (k && (PLAN_LEFT.includes(k) || PLAN_RIGHT.includes(k))) { if (!byBox.has(k)) byBox.set(k, []); byBox.get(k).push([id, p]); }
+        else nobox.push([id, p]);
+    }
+    const narrow = matchMedia('(max-width: 900px)').matches;
+    let h = '';
+    if (narrow) {   /* téléphone / iPad : deux colonnes dans le même ordre que la salle */
+        h += planCenter(now, al, 'grid-column:1 / -1;grid-row:1');
+        const rows = Math.max(PLAN_LEFT.length, PLAN_RIGHT.length);
+        for (let i = 0; i < rows; i++) {
+            if (PLAN_LEFT[i]) h += planTile(PLAN_LEFT[i], byBox.get(PLAN_LEFT[i]) || [], now, 1, i + 2);
+            if (PLAN_RIGHT[i]) h += planTile(PLAN_RIGHT[i], byBox.get(PLAN_RIGHT[i]) || [], now, 2, i + 2);
+        }
+    } else {
+        PLAN_LEFT.forEach((b, i) => { h += planTile(b, byBox.get(b) || [], now, 1, i + 1); });
+        h += planCenter(now, al, '');
+        PLAN_RIGHT.forEach((b, i) => { h += planTile(b, byBox.get(b) || [], now, 3, i + 1); });
+    }
+    renderInto($('#plan'), h);
+    renderInto($('#plan-nobox'), nobox.length ? `<div class="section-card" data-key="nobox"><div class="section-header"><div class="section-title" style="--c:var(--gray-500)"><span class="ico"><i class="fas fa-circle-question"></i></span>Sans box</div><span class="section-count">${nobox.length}</span></div><ul class="row-list">${nobox.map(([id, p]) => `<li class="row" data-key="${esc(id)}"><div class="row-main" data-open="${esc(id)}"><div class="row-title"><span class="who">${esc(fullName(p))}</span>${p.box ? ' · ' + esc(boxLabel(p.box)) : ''}</div><div class="row-sub">${fmtDur(timing(p, now).el)} en SSPI · touchez pour lui attribuer un box (crayon)</div></div></li>`).join('')}</ul></div>` : '');
+}
+function planCenter(now, al, pos) {
+    const d = new Date(now);
+    const free = [...PLAN_LEFT, ...PLAN_RIGHT].filter(b => ![...patients.values()].some(p => String(p.box || '').trim() === b)).length;
+    const fs = !!document.fullscreenElement;
+    return `<div class="plan-center" data-key="center" style="${pos}"><div class="pc-inner">
+        <div><div class="pc-clock">${fmtTime(now)}</div><div class="pc-date">${(s => s.charAt(0).toUpperCase() + s.slice(1))(d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }))}</div></div>
+        <div class="pc-stats">
+            <div class="pc-stat" style="--c:var(--primary)"><b>${patients.size}</b><span>patients</span></div>
+            <div class="pc-stat" style="--c:var(--gray-500)"><b>${free}</b><span>box libres</span></div>
+            <div class="pc-stat" style="--c:var(--st-ready)"><b>${al.ready.length}</b><span>signés</span></div>
+            <div class="pc-stat" style="--c:var(--danger)"><b>${al.avoirNow.length + al.remDue.length}</b><span>à voir / rappels</span></div>
+        </div>
+        ${document.fullscreenEnabled ? `<button type="button" class="btn btn-ghost btn-sm pc-full" data-act="plan-fs"><i class="fas ${fs ? 'fa-compress' : 'fa-expand'}"></i> ${fs ? 'Quitter le plein écran' : 'Plein écran (poste)'}</button>` : ''}
+    </div></div>`;
+}
+/* Plein écran : seul le plan reste, l'horloge et les durées avancent toutes seules */
+function syncFs() { document.documentElement.classList.toggle('fs-plan', !!document.fullscreenElement && currentPage === 'plan'); renderAll(); }
+document.addEventListener('fullscreenchange', syncFs);
+let planWasNarrow = matchMedia('(max-width: 900px)').matches;
+addEventListener('resize', () => { const n = matchMedia('(max-width: 900px)').matches; if (n !== planWasNarrow) { planWasNarrow = n; renderAll(); } });
 
 /* ─────────────── Rendu : anciens patients ─────────────── */
 const dayKey = ms => { const d = new Date(ms); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
@@ -1399,8 +1846,8 @@ function renderArchive() {
             const ald = aldreteOf(p);
             const bits = [p.intervention ? esc(p.intervention) : '', `${fmtTime(p.arrivalAt)} → ${fmtTime(p.dischargedAt)} (${fmtDur((p.dischargedAt || 0) - (p.arrivalAt || 0))})`, ald.complete ? 'Aldrete ' + ald.score + '/10' : '', p.service ? 'Remonté en ' + esc(p.service) : ''].filter(Boolean).join(' · ');
             return `<li class="row" data-key="${esc(id)}">
-                <div class="row-main" data-open="${esc(id)}"><div class="row-title"><span class="who">${esc(fullName(p))}</span>${p.box ? ' · Box ' + esc(p.box) : ''}</div><div class="row-sub">${bits}</div></div>
-                <div class="row-actions"><button type="button" class="btn btn-ghost btn-sm" data-act="restore" data-id="${esc(id)}" title="Remettre en salle de réveil" aria-label="Remettre en salle de réveil"><i class="fas fa-rotate-left"></i><span class="btn-txt"> Remettre</span></button><button type="button" class="btn btn-danger btn-sm" data-act="purge" data-id="${esc(id)}" title="Supprimer définitivement" aria-label="Supprimer définitivement"><i class="fas fa-trash-can"></i></button></div>
+                <div class="row-main" data-open="${esc(id)}"><div class="row-title"><span class="who">${esc(fullName(p))}</span>${p.box ? ' · ' + esc(boxLabel(p.box)) : ''}</div><div class="row-sub">${bits}</div></div>
+                <div class="row-actions"><button type="button" class="btn btn-ghost btn-sm" data-act="restore" data-id="${esc(id)}" aria-label="Remettre en salle de réveil"><i class="fas fa-rotate-left"></i><span class="btn-txt"> Remettre</span></button><button type="button" class="btn btn-danger btn-sm" data-act="purge" data-id="${esc(id)}" aria-label="Supprimer définitivement"><i class="fas fa-trash-can"></i></button></div>
             </li>`;
         }).join('') + `</ul></div>`).join(''));
 }
@@ -1420,7 +1867,7 @@ function renderCounters(now, al) {
     $('#st-surv').textContent = surv;
     $('#st-out').textContent = al.ready.length + al.evaluate.length;
     $('#st-avoir').textContent = al.avoirNow.length;
-    const alertCount = al.ready.length + al.evaluate.length + al.avoirNow.length;
+    const alertCount = al.ready.length + al.evaluate.length + al.avoirNow.length + al.remDue.length;
     setBadge('patients', patients.size);
     setBadge('alerts', alertCount);
     setBadge('todo', tasks);
@@ -1438,6 +1885,8 @@ function renderAll() {
     renderAlerts(now, al);
     renderTodo();
     renderArchive();
+    renderPlan(now, al);
+    renderAnnu();
     renderCounters(now, al);
     if (detailId) renderDetail();
 }
@@ -1450,7 +1899,7 @@ function movePill() {
     pill.style.transform = `translateX(${btn.offsetLeft}px)`;
 }
 function goTo(page, animate = true) {
-    if (!['patients', 'alerts', 'todo', 'archive'].includes(page)) page = 'patients';
+    if (!['patients', 'alerts', 'todo', 'plan', 'archive'].includes(page)) page = 'patients';
     const changed = page !== currentPage;
     currentPage = page;
     $$('[data-page]').forEach(b => { const on = b.dataset.page === page; b.classList.toggle('active', on); b.setAttribute('aria-current', on ? 'page' : 'false'); });
@@ -1460,6 +1909,7 @@ function goTo(page, animate = true) {
         if (on && changed && animate) { s.classList.remove('page-entering'); void s.offsetWidth; s.classList.add('page-entering'); }
     });
     movePill();
+    document.documentElement.classList.toggle('fs-plan', !!document.fullscreenElement && page === 'plan');
     try { sessionStorage.setItem('biboux_page', page); } catch (e) {}
     if (changed && matchMedia('(max-width: 768px)').matches) scrollTo({ top: 0 });
 }
@@ -1507,7 +1957,7 @@ function confirmDlg({ title, text, ok = 'Confirmer', icon = 'fa-right-from-brack
 
 /* ─────────────── Formulaire patient ─────────────── */
 const durForm = makeDur($('#f-dur'));
-function openForm(id = null) {
+function openForm(id = null, presetBox = '') {
     editingId = id;
     const p = id ? getPt(id) : null;
     const f = $('#pt-form');
@@ -1520,7 +1970,7 @@ function openForm(id = null) {
     $('#f-nom').value = p?.nom || '';
     $('#f-prenom').value = p?.prenom || '';
     $('#f-age').value = p?.age ?? '';
-    $('#f-box').value = p?.box || '';
+    renderBoxPick(p?.box || presetBox || '', id);
     $('#f-interv').value = p?.intervention || '';
     $('#f-service').value = p?.service || '';
     $('#f-arr').value = fmtTime(p ? p.arrivalAt : Date.now());
@@ -1535,13 +1985,13 @@ $('#pt-form').addEventListener('submit', e => {
     const age = ageRaw === '' ? null : Math.max(0, Math.min(120, parseInt(ageRaw, 10) || 0));
     const minSurv = durForm.get();
     const arrivalAt = timeToMs($('#f-arr').value, 'past') ?? (editingId ? getPt(editingId)?.arrivalAt : Date.now()) ?? Date.now();
-    const fields = { nom, prenom: $('#f-prenom').value.trim(), age, box: $('#f-box').value.trim(), intervention: $('#f-interv').value.trim(), service: $('#f-service').value.trim(), minSurv, arrivalAt };
+    const fields = { nom, prenom: $('#f-prenom').value.trim(), age, box: ($('#f-box-pick input:checked') || {}).value || '', intervention: $('#f-interv').value.trim(), service: $('#f-service').value.trim(), minSurv, arrivalAt };
     closeDlg($('#dlg-form'));
     if (editingId && getPt(editingId)) {
         store.update(editingId, { ...fields, updatedAt: Date.now() });
         toast('Informations mises à jour');
     } else {
-        const id = store.add({ ...fields, ready: false, readyAt: null, transmission: '', surveillance: '', avoir: {}, tasks: {}, createdAt: Date.now(), updatedAt: Date.now() });
+        const id = store.add({ ...fields, ready: false, readyAt: null, transmission: '', surveillance: '', notes: '', avoir: {}, tasks: {}, presc: {}, createdAt: Date.now(), updatedAt: Date.now() });
         toast(`${fullName(fields)} ajouté`, { icon: 'fa-user-plus' });
         setTimeout(() => openDetail(id), 240);
     }
@@ -1557,6 +2007,9 @@ function buildDetailStatic() {
     }
     $('#ald-list').innerHTML = ALDRETE.map(x => `<div class="ald-item"><div class="ald-name" id="ald-n-${x.k}">${esc(x.label)}</div><div class="ald-opts" role="radiogroup" aria-labelledby="ald-n-${x.k}">${x.o.map((txt, v) => `<input type="radio" name="ald-${x.k}" id="ald-${x.k}-${v}" value="${v}"><label for="ald-${x.k}-${v}" class="v${v}"><b>${v}</b>${esc(txt)}</label>`).join('')}</div></div>`).join('');
     $('#ald-extra').insertAdjacentHTML('beforeend', ALD_EXTRA.map(x => `<button type="button" class="ald-check" data-ald-x="${x.k}" aria-pressed="false"><span class="chk"><i class="fas fa-check"></i></span>${esc(x.label)}</button>`).join(''));
+    for (const host of $$('[data-rem]')) { const n = host.dataset.rem; host.innerHTML = REM_OPTIONS.map(([m, l], i) => `<input type="radio" name="${n}" id="${n}-${m}" value="${m}" ${i === 0 ? 'checked' : ''}><label for="${n}-${m}">${l}</label>`).join(''); }
+    $('#avoir-due').innerHTML = [[0, 'Maintenant'], [30, 'dans 30 min'], [60, '1 h'], [120, '2 h'], [240, '4 h']].map(([m, l], i) => `<input type="radio" name="due" id="due-${m}" value="${m}" ${i === 0 ? 'checked' : ''}><label for="due-${m}">${l}</label>`).join('');
+    $('#presc-chips').innerHTML = MEDS.map(([n, d]) => `<button type="button" class="chip" data-med="${esc(n)}" data-dose="${esc(d)}">${esc(n)}</button>`).join('');
     $('#avoir-cats').innerHTML = CATS.map((c, i) => `<input type="radio" name="cat" id="cat-${c.k}" value="${c.k}" ${i === 0 ? 'checked' : ''}><label for="cat-${c.k}" class="cat-${c.k}"><i class="fas ${c.icon}"></i>${c.label}</label>`).join('');
 }
 buildDetailStatic();
@@ -1567,7 +2020,8 @@ function openDetail(id) {
     detailId = id;
     $('#avoir-form').reset();
     $('#tasks-form').reset();
-    ['transmission', 'surveillance', 'service'].forEach(f => { const el = $(`[data-field="${f}"]`); el.value = getPt(id)[f] || ''; });
+    ['transmission', 'surveillance', 'notes', 'service'].forEach(f => { const el = $(`[data-field="${f}"]`); el.value = getPt(id)[f] || ''; });
+    $('#presc-form').reset();
     clearTimeout(durPtTimer); durPtTimer = null;
     $$('.save-dot').forEach(d => d.classList.remove('show'));
     renderDetail();
@@ -1585,7 +2039,7 @@ function renderDetail() {
     $('#pt-arch-txt').textContent = p.archived ? `Patient sorti à ${fmtTime(p.dischargedAt)} : fiche archivée dans « Anciens patients »` : '';
     $('#pt-elapsed-lbl').textContent = p.archived ? 'passées en salle de réveil' : 'en salle de réveil';
     $('#pt-title').textContent = fullName(p);
-    $('#pt-sub').textContent = [p.age != null && p.age !== '' ? p.age + ' ans' : '', p.box ? 'Box ' + p.box : '', p.intervention || 'Intervention non renseignée'].filter(Boolean).join(' · ');
+    $('#pt-sub').textContent = [p.age != null && p.age !== '' ? p.age + ' ans' : '', p.box ? boxLabel(p.box) : '', p.intervention || 'Intervention non renseignée'].filter(Boolean).join(' · ');
     const timer = $('#pt-timer');
     timer.className = 'blk timer st-' + t.st;
     $('#pt-elapsed').textContent = fmtDur(t.el);
@@ -1601,7 +2055,7 @@ function renderDetail() {
     renderAldrete(p);
     $('#pt-ready').checked = !!p.ready;
     $('#pt-ready-sub').textContent = p.ready && p.readyAt ? `Prêt depuis ${fmtTime(p.readyAt)} (${fmtDur(now - p.readyAt)})` : 'Sortie validée, peut remonter dans les étages';
-    for (const f of ['transmission', 'surveillance', 'service']) {
+    for (const f of ['transmission', 'surveillance', 'notes', 'service']) {
         const el = $(`[data-field="${f}"]`);
         if (document.activeElement !== el && !saveTimers.has(f) && el.value !== (p[f] || '')) el.value = p[f] || '';
     }
@@ -1615,9 +2069,12 @@ function renderDetail() {
         return `<li class="chk-item ${a.done ? 'done' : ''}" data-key="${esc(k)}"><button type="button" class="chk" data-act="toggle-avoir" data-id="${esc(detailId)}" data-k="${esc(k)}" aria-label="${a.done ? 'Marquer non vu' : 'Marquer comme vu'}"><i class="fas fa-check"></i></button><span class="cat cat-${c.k}"><i class="fas ${c.icon}"></i>${c.label}</span><span class="txt">${esc(a.text || '')}</span>${a.due ? `<span class="due ${late ? 'late' : ''}">${late ? 'dispo ' : 'vers '}${fmtTime(a.due)}</span>` : ''}<button type="button" class="del" data-act="del-avoir" data-id="${esc(detailId)}" data-k="${esc(k)}" aria-label="Supprimer"><i class="fas fa-trash-can"></i></button></li>`;
     }).join(''));
     /* Tâches */
+    const pr = orderTasks(p.presc).list;   /* à administrer en haut, administrés en dessous */
+    $('#presc-cnt').textContent = pr.length ? `${pr.filter(([, x]) => x.done).length}/${pr.length} administrés` : '';
+    renderInto($('#presc-list'), pr.map(([k, x]) => `<li class="chk-item ${x.done ? 'done' : ''}" data-key="${esc(k)}"><button type="button" class="chk" data-act="toggle-presc" data-id="${esc(detailId)}" data-k="${esc(k)}" aria-label="${x.done ? 'Marquer non administré' : 'Marquer administré'}"><i class="fas fa-check"></i></button><span class="txt"><span class="presc-name">${esc(x.name)}</span>${x.dose ? ` <span class="presc-dose">· ${esc(x.dose)}</span>` : ''}${x.qty ? ` <span class="presc-dose">· × ${esc(x.qty)}</span>` : ''}</span>${x.done && x.doneAt ? `<span class="given">fait ${fmtTime(x.doneAt)}</span>` : `<span class="due">${fmtTime(x.createdAt)}</span>`}<button type="button" class="del" data-act="del-presc" data-id="${esc(detailId)}" data-k="${esc(k)}" aria-label="Supprimer"><i class="fas fa-trash-can"></i></button></li>`).join(''));
     const tk = orderTasks(p.tasks).list;
     $('#tasks-cnt').textContent = tk.length ? `${tk.filter(([, x]) => x.done).length}/${tk.length} faites` : '';
-    renderInto($('#tasks-list'), tk.map(([k, x]) => `<li class="chk-item ${x.done ? 'done' : ''}" data-key="${esc(k)}"><button type="button" class="chk" data-act="toggle-task" data-id="${esc(detailId)}" data-k="${esc(k)}" aria-label="${x.done ? 'Marquer à faire' : 'Marquer comme fait'}"><i class="fas fa-check"></i></button><span class="txt">${esc(x.text)}</span><button type="button" class="del" data-act="del-task" data-id="${esc(detailId)}" data-k="${esc(k)}" aria-label="Supprimer"><i class="fas fa-trash-can"></i></button></li>`).join(''));
+    renderInto($('#tasks-list'), tk.map(([k, x]) => `<li class="chk-item ${x.done ? 'done' : ''}" data-key="${esc(k)}"><button type="button" class="chk" data-act="toggle-task" data-id="${esc(detailId)}" data-k="${esc(k)}" aria-label="${x.done ? 'Marquer à faire' : 'Marquer comme fait'}"><i class="fas fa-check"></i></button><span class="txt">${esc(x.text)}</span>${x.remindAt && !x.done ? `<span class="due ${x.remindAt <= now ? 'late' : ''}"><i class="fas fa-bell"></i> ${fmtTime(x.remindAt)}</span>` : ''}<button type="button" class="del" data-act="del-task" data-id="${esc(detailId)}" data-k="${esc(k)}" aria-label="Supprimer"><i class="fas fa-trash-can"></i></button></li>`).join(''));
 }
 
 /* Score d'Aldrete dans la fiche */
@@ -1634,7 +2091,7 @@ function renderAldrete(p) {
     let html;
     if (!r.started) html = `<i class="fas fa-circle-info"></i><span>Cotez les 5 critères : sortie de SSPI possible si le score est ≥ ${ALD_MIN_OK}/10.</span>`;
     else if (!r.complete) html = `<i class="fas fa-hourglass-half"></i><span>${r.n}/5 critères cotés (score partiel ${r.score}).</span>`;
-    else if (r.ok) html = `<i class="fas fa-circle-check"></i><span>Score ${r.score}/10 : critères de sortie réunis${r.extras < ALD_EXTRA.length ? ' (vérifiez les critères complémentaires)' : '.'}</span>${!p.ready && !p.archived ? '<button type="button" class="btn btn-primary btn-sm" data-act="ald-ready"><i class="fas fa-door-open"></i> Prêt à remonter</button>' : ''}`;
+    else if (r.ok) html = `<i class="fas fa-circle-check"></i><span>Score ${r.score}/10 : critères de sortie réunis${r.extras < ALD_EXTRA.length ? ' (vérifiez les critères complémentaires)' : '.'}</span>${!p.ready && !p.archived ? '<button type="button" class="btn btn-primary btn-sm" data-act="ald-ready"><i class="fas fa-door-open"></i> Prêt à remonter (signé)</button>' : ''}`;
     else html = `<i class="fas fa-triangle-exclamation"></i><span>Score ${r.score}/10 : sortie non autorisée (≥ ${ALD_MIN_OK} requis). Réévaluez plus tard.</span>`;
     renderInto(v, html);
     $('#ald-at').textContent = r.at ? 'Évalué à ' + fmtTime(r.at) : '';
@@ -1689,6 +2146,29 @@ dlgPt.addEventListener('click', e => {
         body.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
     }
 });
+/* Raccourcis : celui de la partie à l'écran s'allume pendant le défilement (téléphone) */
+{
+    const body = dlgPt.querySelector('.dlg-body'), bar = dlgPt.querySelector('.jump');
+    const chips = $$('[data-jump]', bar);
+    let raf = 0, cur = null;
+    const spy = () => {
+        raf = 0;
+        if (!bar.offsetParent) return;                     /* PC : pas de raccourcis */
+        const line = bar.getBoundingClientRect().bottom + 24;
+        let on = null;
+        for (const c of chips) { const t = $('#' + c.dataset.jump); if (t && t.offsetParent && t.getBoundingClientRect().top <= line) on = c; }
+        if (body.scrollTop + body.clientHeight >= body.scrollHeight - 4) on = chips.filter(c => $('#' + c.dataset.jump)?.offsetParent).pop() || on;   /* tout en bas : la dernière partie */
+        if (on === cur) return;
+        cur = on;
+        chips.forEach(c => c.classList.toggle('on', c === on));
+        if (on) {   /* garde le raccourci allumé visible dans la barre (défilement horizontal de la barre seulement) */
+            const l = on.offsetLeft - bar.offsetLeft, r = l + on.offsetWidth;
+            if (l < bar.scrollLeft + 8 || r > bar.scrollLeft + bar.clientWidth - 8) bar.scrollTo({ left: Math.max(0, l - (bar.clientWidth - on.offsetWidth) / 2), behavior: 'smooth' });
+        }
+    };
+    body.addEventListener('scroll', () => { if (!raf) raf = setTimeout(spy, 50); }, { passive: true });   /* au plus 20 fois par seconde */
+    dlgPt.addEventListener('close', () => { cur = null; chips.forEach(c => c.classList.remove('on')); bar.scrollLeft = 0; });
+}
 /* Une fenêtre ne défile jamais en bloc : seul son contenu défile, l'en-tête reste en place */
 $$('dialog.dlg').forEach(d => d.addEventListener('scroll', () => { if (d.scrollTop) d.scrollTop = 0; }));
 
@@ -1719,7 +2199,7 @@ $('#pt-ready').addEventListener('change', e => {
     if (!detailId) return;
     const on = e.target.checked;
     store.update(detailId, { ready: on, readyAt: on ? Date.now() : null, updatedAt: Date.now() });
-    if (on) toast('Patient prêt à remonter', { icon: 'fa-door-open' });
+    if (on) toast('Patient prêt à remonter (signé)', { icon: 'fa-door-open' });
 });
 $('#avoir-form').addEventListener('submit', e => {
     e.preventDefault();
@@ -1727,27 +2207,300 @@ $('#avoir-form').addEventListener('submit', e => {
     const f = e.target;
     const cat = (f.querySelector('[name="cat"]:checked') || {}).value || 'autre';
     const text = f.text.value.trim();
-    const due = f.due.value ? timeToMs(f.due.value, 'future') : null;
+    const inMin = parseInt((f.querySelector('[name="due"]:checked') || {}).value, 10) || 0;
+    const due = inMin ? Date.now() + inMin * MIN : null;   /* l'alerte devient rouge une fois ce délai passé */
     store.update(detailId, { [`avoir.${newId()}`]: { cat, text, due, done: false, createdAt: Date.now() }, updatedAt: Date.now() });
-    f.text.value = ''; f.due.value = '';
+    f.text.value = ''; f.querySelector('#due-0').checked = true;
     f.text.focus();
 });
+/* Rappel choisi (pastilles) → heure du rappel ; la pastille revient sur « Aucun » */
+function remOf(form, name) {
+    const m = parseInt((form.querySelector(`[name="${name}"]:checked`) || {}).value, 10) || 0;
+    const first = form.querySelector(`#${name}-0`); if (first) first.checked = true;
+    if (m) toast(`Rappel à ${fmtTime(Date.now() + m * MIN)}`, { icon: 'fa-bell' });
+    return m ? Date.now() + m * MIN : null;
+}
+/* Rappels : vérifiés toutes les 5 s ; à l'échéance, message + vibration (téléphone) + section « Rappels » dans Alertes */
+const firedRem = new Set();
+let remInit = false;
+function checkReminders() {
+    if (!store) return;
+    const now = Date.now(), fresh = [];
+    const scan = (id, p, tasks) => {
+        for (const [k, t] of entriesOf(tasks)) {
+            if (!t.remindAt || t.done || t.remindAt > now) continue;
+            const key = id + '/' + k + '/' + t.remindAt;
+            if (firedRem.has(key)) continue;
+            firedRem.add(key);
+            if (remInit) fresh.push({ p, t });
+        }
+    };
+    for (const [id, p] of patients) scan(id, p, p.tasks);
+    scan(GEN_ID, null, general?.tasks);
+    remInit = true;   /* à l'ouverture, les rappels déjà passés sont dans Alertes, sans message */
+    if (!fresh.length) return;
+    renderAll();
+    const f = fresh[0];
+    toast(`Rappel : ${f.t.text}${f.p ? ' · ' + fullName(f.p) : ''}${fresh.length > 1 ? ` (+${fresh.length - 1})` : ''}`, { type: 'warn', icon: 'fa-bell', duration: 9000, action: { label: 'Voir', fn: () => { $$('dialog.dlg[open]').forEach(closeDlg); goTo('alerts'); } } });
+    try { if (navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate([200, 100, 200]); } catch (e) {}
+}
+setInterval(checkReminders, 5000);
+
 $('#gen-form').addEventListener('submit', e => {
     e.preventDefault();
     const inp = e.target.text, text = inp.value.trim();
     if (!text) { inp.focus(); return; }
-    store.merge(GEN_ID, { kind: 'general', tasks: { [newId()]: { text, done: false, doneAt: null, createdAt: Date.now() } } });
+    store.merge(GEN_ID, { kind: 'general', tasks: { [newId()]: { text, done: false, doneAt: null, createdAt: Date.now(), remindAt: remOf(e.target, 'grem') } } });
     inp.value = '';
     inp.focus();
+});
+$('#presc-chips').addEventListener('click', e => {
+    const c = e.target.closest('[data-med]');
+    if (!c) return;
+    const f = $('#presc-form');
+    f.name.value = c.dataset.med; f.dose.value = c.dataset.dose; if (!f.qty.value) f.qty.value = '1';
+    f.dose.focus(); f.dose.select();
+});
+$('#presc-form').addEventListener('submit', e => {
+    e.preventDefault();
+    if (!detailId) return;
+    const f = e.target, name = f.name.value.trim();
+    if (!name) { f.name.focus(); return; }
+    store.update(detailId, { [`presc.${newId()}`]: { name, dose: f.dose.value.trim(), qty: f.qty.value.trim(), done: false, doneAt: null, createdAt: Date.now() }, updatedAt: Date.now() });
+    f.reset();
+    f.name.focus();
 });
 $('#tasks-form').addEventListener('submit', e => {
     e.preventDefault();
     if (!detailId) return;
     const text = e.target.text.value.trim();
     if (!text) { e.target.text.focus(); return; }
-    store.update(detailId, { [`tasks.${newId()}`]: { text, done: false, createdAt: Date.now() }, updatedAt: Date.now() });
+    store.update(detailId, { [`tasks.${newId()}`]: { text, done: false, createdAt: Date.now(), remindAt: remOf(e.target, 'rem') }, updatedAt: Date.now() });
     e.target.text.value = '';
     e.target.text.focus();
+});
+
+/* ─────────────── Copier dans le presse-papiers ─────────────── */
+async function copyText(text, msg) {
+    try { await navigator.clipboard.writeText(text); }
+    catch (e) {
+        const ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;opacity:0';
+        document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (x) {} ta.remove();
+    }
+    toast(msg || 'Copié', { icon: 'fa-copy' });
+}
+
+/* ─────────────── Transmission de sortie (résumé prêt à copier / dicter à l'étage) ─────────────── */
+function txText(p) {
+    const now = Date.now(), t = timing(p, now), r = aldreteOf(p), a = p.aldrete || {};
+    const end = p.archived && p.dischargedAt ? p.dischargedAt : now;
+    const L = [];
+    L.push('TRANSMISSION DE SORTIE SSPI');
+    L.push([fullName(p), p.age != null && p.age !== '' ? p.age + ' ans' : '', p.box ? boxLabel(p.box) : ''].filter(Boolean).join(', '));
+    if (p.intervention) L.push('Intervention : ' + p.intervention);
+    L.push(`SSPI : arrivée ${fmtTime(p.arrivalAt)}, ${p.archived ? 'sortie' : 'transmission'} à ${fmtTime(end)} (${fmtDur(end - (p.arrivalAt || end))} ; surveillance min. ${fmtDur(t.min)})`);
+    if (p.service) L.push('Remonte en : ' + p.service);
+    if (r.started) {
+        const det = ALDRETE.filter(x => [0, 1, 2].includes(a[x.k])).map(x => x.label.replace(/ \(.*\)$/, '').toLowerCase() + ' ' + a[x.k]).join(', ');
+        L.push(`Aldrete : ${r.complete ? r.score + '/10' : r.n + '/5 critères cotés'}${r.at ? ' (' + fmtTime(r.at) + ')' : ''} : ${det}`);
+        const ex = ALD_EXTRA.filter(x => a['x_' + x.k]).map(x => x.label.toLowerCase());
+        if (ex.length) L.push('Vérifié : ' + ex.join(', '));
+    } else L.push('Aldrete : non coté');
+    if (p.ready) L.push('Sortie signée' + (p.readyAt ? ' à ' + fmtTime(p.readyAt) : ''));
+    const block = (title, text) => { if (text && String(text).trim()) { L.push('', title.toUpperCase(), String(text).trim()); } };
+    block('Per-opératoire (transmission anesthésiste)', p.transmission);
+    block('À surveiller', p.surveillance);
+    const med = x => [x.name, x.dose, x.qty ? '× ' + x.qty : ''].filter(Boolean).join(' ');
+    const pr = entriesOf(p.presc);
+    block('Traitements administrés en SSPI', pr.filter(([, x]) => x.done).map(([, x]) => `- ${med(x)}${x.doneAt ? ' (' + fmtTime(x.doneAt) + ')' : ''}`).join('\n'));
+    block('Prescrits, non encore administrés', pr.filter(([, x]) => !x.done).map(([, x]) => '- ' + med(x)).join('\n'));
+    block('Résultats en attente', entriesOf(p.avoir).filter(([, x]) => !x.done).map(([, x]) => `- ${catOf(x.cat).label} : ${x.text || ''}${x.due ? ' (dispo vers ' + fmtTime(x.due) + ')' : ''}`).join('\n'));
+    block('Reste à faire', entriesOf(p.tasks).filter(([, x]) => !x.done).map(([, x]) => '- ' + x.text).join('\n'));
+    block('Notes', p.notes);
+    return L.join('\n');
+}
+function openTx(id) {
+    const p = getPt(id);
+    if (!p) return;
+    $('#tx-sub').textContent = fullName(p) + (p.service ? ' → ' + p.service : '');
+    $('#tx-text').value = txText(p);
+    $('#tx-share').hidden = !navigator.share;
+    openDlg($('#dlg-tx'));
+    $('#dlg-tx .dlg-body').scrollTop = 0;
+}
+$('#tx-copy').addEventListener('click', () => copyText($('#tx-text').value, 'Transmission copiée'));
+$('#tx-share').addEventListener('click', async () => { try { await navigator.share({ title: $('#tx-sub').textContent, text: $('#tx-text').value }); } catch (e) {} });
+
+/* ─────────────── Annuaire et liens du service ───────────────
+   Stocké dans Firestore (biboux/{uid}/sspi/annuaire), jamais dans ce fichier : la page est publique sur GitHub,
+   les numéros (dont des portables de médecins) ne le sont pas. */
+const norm = v => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const fmtPhone = d => d.replace(/(\d{2})(?=\d)/g, '$1 ');
+function hl(text, q) {   /* surligne le texte cherché */
+    const t = String(text || '');
+    if (!q) return esc(t);
+    const i = norm(t).indexOf(q);
+    return i < 0 ? esc(t) : esc(t.slice(0, i)) + '<mark class="hl">' + esc(t.slice(i, i + q.length)) + '</mark>' + esc(t.slice(i + q.length));
+}
+function numHTML(num) {
+    return String(num || '').split(/\s*\/\s*/).filter(Boolean).map(tok => {
+        const t = tok.trim(), d = t.replace(/[\s.]/g, '');
+        if (/@/.test(t)) return `<a class="num mail" href="mailto:${esc(t)}"><i class="fas fa-envelope"></i>${esc(t)}</a>`;
+        if (/^0\d{9}$/.test(d)) return `<a class="num ext" href="tel:${d}" aria-label="Appeler le ${esc(fmtPhone(d))}"><i class="fas fa-phone"></i>${esc(fmtPhone(d))}</a>`;
+        if (/^\*?\d{2,6}$/.test(d)) return `<button type="button" class="num" data-act="copy-num" data-copy="${esc(d)}" aria-label="Copier le ${esc(d)}">${esc(d)}</button>`;
+        return `<span class="num txt">${esc(t)}</span>`;
+    }).join('');
+}
+function annuEntries() { return Object.entries(annu?.entries || {}).sort((a, b) => (a[1].order || 0) - (b[1].order || 0)); }
+function annuRow(id, e, q, showSec) {
+    return `<li class="annu-row" data-key="${esc(id)}">
+        <button type="button" class="annu-star ${e.fav ? 'on' : ''}" data-act="annu-star" data-id="${esc(id)}" aria-label="${e.fav ? 'Retirer des favoris' : 'Ajouter aux favoris'}" aria-pressed="${!!e.fav}"><i class="${e.fav ? 'fas' : 'far'} fa-star"></i></button>
+        <span class="annu-lbl">${hl(e.label, q)}${showSec ? `<small>${esc(e.sec || '')}</small>` : ''}</span>
+        <span class="annu-nums">${numHTML(e.num)}</span>
+        <button type="button" class="annu-ed" data-act="annu-ed" data-id="${esc(id)}" aria-label="Modifier"><i class="fas fa-pen"></i></button>
+        <button type="button" class="annu-del" data-act="annu-del" data-id="${esc(id)}" aria-label="Supprimer"><i class="fas fa-trash-can"></i></button>
+    </li>`;
+}
+function renderAnnu() {
+    $('#annu-pdf-sub').textContent = annuPdf?.data ? (annuPdf.name || 'Fiche PDF').replace(/\.pdf$/i, '') : 'Importer la fiche PDF';
+    for (const k of ['drive', 'ia']) {
+        const url = annu?.links?.[k], sub = $(`[data-link-sub="${k}"]`);
+        sub.textContent = url ? (k === 'ia' ? 'Ouvre votre projet Claude' : url.replace(/^https?:\/\//, '').slice(0, 48)) : 'Ajouter le lien';
+    }
+    const list = annuEntries();
+    $('#annu-sub').textContent = list.length ? `${list.length} numéros · touchez un poste pour le copier, un 01/06 pour appeler` : 'Numéros utiles et liens du service';
+    const wrap = $('#annu-list');
+    if (!list.length) {
+        renderInto(wrap, `<div class="empty" data-key="empty"><div class="empty-ico"><i class="fas fa-address-book"></i></div><h3>Annuaire vide</h3><p>Importez le fichier d'annuaire préparé à partir de l'affiche, ou ajoutez vos numéros un par un.</p><div style="display:flex;gap:.5rem;justify-content:center;flex-wrap:wrap"><button class="btn btn-primary" type="button" data-act="annu-import"><i class="fas fa-file-import"></i> Importer un fichier</button><button class="btn btn-ghost" type="button" data-act="annu-add"><i class="fas fa-plus"></i> Ajouter un numéro</button></div></div>`);
+        return;
+    }
+    const q = norm($('#annu-q').value.trim());
+    const card = (key, title, icon, color, rows) => `<div class="section-card annu-sec" data-key="${esc(key)}"><div class="section-header"><div class="section-title" style="--c:${color}"><span class="ico"><i class="fas ${icon}"></i></span>${esc(title)}</div><span class="section-count">${rows.length}</span></div><ul class="row-list">${rows.join('')}</ul></div>`;
+    let h = '';
+    if (q) {
+        const qd = q.replace(/\s/g, '');
+        const hits = list.filter(([, e]) => norm(e.label).includes(q) || norm(e.sec).includes(q) || (qd && String(e.num || '').replace(/[\s.]/g, '').includes(qd)));
+        h = hits.length ? card('res', `${hits.length} résultat${hits.length > 1 ? 's' : ''}`, 'fa-magnifying-glass', 'var(--primary)', hits.map(([id, e]) => annuRow(id, e, q, true)))
+            : `<p class="hint" data-key="none" style="text-align:center;padding:1.5rem 0">Aucun numéro trouvé.</p>`;
+    } else {
+        const favs = list.filter(([, e]) => e.fav);
+        if (favs.length) h += card('fav', 'Favoris', 'fa-star', 'var(--warning)', favs.map(([id, e]) => annuRow(id, e, '', true)));
+        const secs = new Map();
+        for (const [id, e] of list) { const k = e.sec || 'Divers'; if (!secs.has(k)) secs.set(k, []); secs.get(k).push(annuRow(id, e, '', false)); }
+        for (const [title, rows] of secs) h += card('s-' + title, title, 'fa-phone', 'var(--primary)', rows);
+    }
+    renderInto(wrap, h);
+}
+function openAnnu() {
+    $('#annu-q').value = '';
+    renderAnnu();
+    openDlg($('#dlg-annu'));
+    $('#dlg-annu .dlg-body').scrollTop = 0;
+}
+$('#annu-q').addEventListener('input', renderAnnu);
+
+let numCtx = null;
+function openNum(ctx) {
+    numCtx = ctx;
+    const link = ctx.mode === 'link';
+    $('#num-entry').hidden = link; $('#num-link').hidden = !link;
+    $('#num-err').textContent = '';
+    if (link) {
+        const ia = ctx.link === 'ia';
+        $('#num-icon').className = 'fas fa-link';
+        $('#num-title').textContent = ia ? 'Lien de l\'IA protocoles' : 'Lien du Drive du service';
+        $('#num-url-lbl').textContent = ia ? 'Adresse du projet ou de la conversation Claude' : 'Adresse du Drive';
+        $('#num-url-hint').textContent = ia ? 'Sur claude.ai, ouvrez le projet (claude.ai/project/…) ou la conversation (claude.ai/chat/…), copiez l\'adresse de la page et collez-la ici. Laissez vide pour retirer le lien.' : 'Collez l\'adresse du dossier partagé. Laissez vide pour retirer le lien.';
+        $('#num-url').value = annu?.links?.[ctx.link] || '';
+    } else {
+        const e = ctx.id ? annu?.entries?.[ctx.id] : null;
+        $('#num-icon').className = 'fas fa-phone';
+        $('#num-title').textContent = e ? 'Modifier le numéro' : 'Ajouter un numéro';
+        $('#num-secs').innerHTML = [...new Set(annuEntries().map(([, x]) => x.sec).filter(Boolean))].map(v => `<option value="${esc(v)}"></option>`).join('');
+        $('#num-sec').value = e?.sec || '';
+        $('#num-label').value = e?.label || '';
+        $('#num-num').value = e?.num || '';
+    }
+    openDlg($('#dlg-num'));
+    setTimeout(() => (link ? $('#num-url') : (ctx.id ? $('#num-num') : $('#num-label'))).focus(), 60);
+}
+$('#num-form').addEventListener('submit', e => {
+    e.preventDefault();
+    if (!numCtx) return;
+    if (numCtx.mode === 'link') {
+        const url = $('#num-url').value.trim();
+        if (url && !/^https:\/\/\S+$/i.test(url)) { $('#num-err').textContent = 'Collez une adresse complète commençant par https://'; return; }
+        store.merge(ANNU_ID, { kind: 'annuaire', links: { [numCtx.link]: url } });
+        toast(url ? 'Lien enregistré' : 'Lien retiré', { icon: 'fa-link' });
+    } else {
+        const label = $('#num-label').value.trim(), num = $('#num-num').value.trim(), sec = $('#num-sec').value.trim() || 'Divers';
+        if (!label || !num) { $('#num-err').textContent = 'Indiquez le service et au moins un numéro.'; return; }
+        const id = numCtx.id || newId();
+        const old = annu?.entries?.[id];
+        const maxOrder = Math.max(0, ...annuEntries().map(([, x]) => x.order || 0));
+        store.merge(ANNU_ID, { kind: 'annuaire', entries: { [id]: { sec, label, num, order: old?.order ?? maxOrder + 1, fav: !!old?.fav } } });
+        toast(old ? 'Numéro modifié' : 'Numéro ajouté', { icon: 'fa-phone' });
+    }
+    closeDlg($('#dlg-num'));
+});
+async function delNum(id) {
+    const e = annu?.entries?.[id];
+    if (!e) return;
+    const ok = await confirmDlg({ title: `Supprimer « ${e.label} » ?`, text: 'Le numéro sera retiré de l\'annuaire sur tous vos appareils.', ok: 'Supprimer', icon: 'fa-trash-can' });
+    if (ok) store.update(ANNU_ID, { [`entries.${id}`]: DEL });
+}
+/* Fiche PDF : ouverte dans un nouvel onglet (lecteur PDF du téléphone ou du PC) */
+function openPdf() {
+    try {
+        const bin = atob(annuPdf.data), bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+        const w = window.open(url, '_blank');
+        if (!w) { const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.download = annuPdf.name || 'fiche.pdf'; document.body.appendChild(a); a.click(); a.remove(); }
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (e) { toast('Impossible d\'ouvrir la fiche PDF', { type: 'err', icon: 'fa-circle-exclamation' }); }
+}
+const fileToBase64 = file => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = rej; r.readAsDataURL(file); });
+const PDF_MAX = 700 * 1024;   /* limite d'un document Firestore (1 Mo) une fois en base64 */
+
+/* Import d'un fichier d'annuaire (.json) : { sections: [ { titre, numeros: [ [libellé, numéro], … ] } ] } */
+$('#annu-file').addEventListener('change', async e => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    if (/\.pdf$/i.test(file.name) || file.type === 'application/pdf') {   /* fiche PDF seule */
+        if (file.size > PDF_MAX) { toast('PDF trop lourd (700 Ko maximum)', { type: 'err', icon: 'fa-circle-exclamation' }); return; }
+        store.set(ANNU_PDF_ID, { kind: 'pdf', name: file.name, data: await fileToBase64(file), size: file.size, at: Date.now() });
+        toast('Fiche PDF enregistrée', { icon: 'fa-file-pdf' });
+        return;
+    }
+    let data;
+    try { data = JSON.parse(await file.text()); } catch (x) { toast('Fichier illisible (JSON attendu)', { type: 'err', icon: 'fa-circle-exclamation' }); return; }
+    const entries = {};
+    let order = 0;
+    for (const sct of (Array.isArray(data.sections) ? data.sections : [])) {
+        const sec = String(sct.titre || sct.title || 'Divers').slice(0, 80);
+        for (const row of (Array.isArray(sct.numeros || sct.items) ? (sct.numeros || sct.items) : [])) {
+            const [label, num] = Array.isArray(row) ? row : [row.libelle || row.label, row.numero || row.num];
+            if (!label || !num) continue;
+            entries[newId() + order] = { sec, label: String(label).slice(0, 160), num: String(num).slice(0, 160), order: ++order, fav: false };
+        }
+    }
+    if (!order) { toast('Aucun numéro trouvé dans ce fichier', { type: 'warn', icon: 'fa-circle-info' }); return; }
+    const had = annuEntries().length;
+    if (had) {
+        const ok = await confirmDlg({ title: `Remplacer l'annuaire ?`, text: `Les ${had} numéros actuels seront remplacés par les ${order} du fichier (les liens Drive et IA sont gardés).`, ok: 'Remplacer', icon: 'fa-file-import' });
+        if (!ok) return;
+    }
+    const links = { ...(annu?.links || {}) }, hadDrive = !!links.drive;
+    for (const k of ['drive', 'ia']) { const u = data.liens?.[k]; if (typeof u === 'string' && /^https:\/\/\S+$/i.test(u)) links[k] = u; }
+    store.set(ANNU_ID, { kind: 'annuaire', entries, links });
+    let extra = '';
+    if (data.pdf?.base64 && data.pdf.base64.length < PDF_MAX * 1.4) {   /* fiche PDF jointe au fichier */
+        store.set(ANNU_PDF_ID, { kind: 'pdf', name: String(data.pdf.nom || data.pdf.name || 'fiche.pdf'), data: data.pdf.base64, size: Math.round(data.pdf.base64.length * .75), at: Date.now() });
+        extra = ' + fiche PDF';
+    }
+    toast(`${order} numéros importés${extra}${links.drive && !hadDrive ? ' + lien Drive' : ''}`, { icon: 'fa-address-book' });
 });
 
 /* ─────────────── Sortie du patient → « Anciens patients » ─────────────── */
@@ -1783,28 +2536,66 @@ async function purgeAll() {
 }
 
 /* ─────────────── Actions (délégation) ─────────────── */
+/* Dans Alertes, une ligne qui quitte la liste (vu, prêt, sortie) s'efface d'abord en animation */
+function leaveThen(el, fn) {
+    const list = el.closest('.row-list');
+    const target = list && list.children.length === 1 ? el.closest('.section-card') : el;   /* dernière ligne : toute la section part */
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { fn(); return; }
+    target.style.setProperty('--h', target.offsetHeight + 'px');
+    target.classList.add('leaving');
+    if (target !== el) el.classList.add('leaving');
+    setTimeout(fn, 400);
+}
 document.addEventListener('click', e => {
     const a = e.target.closest('[data-act]');
+    if (a && a.closest('#alerts-wrap') && ['toggle-avoir', 'toggle-task', 'mark-ready', 'discharge'].includes(a.dataset.act) && !a.closest('.leaving')) {
+        e.stopImmediatePropagation();
+        const row = a.closest('.row');
+        leaveThen(row, () => { a.dataset.go = '1'; a.click(); });
+        return;
+    }
+    if (a && a.dataset.go) delete a.dataset.go;
     if (a) {
         const { act, id, k } = a.dataset;
-        const p = id === GEN_ID ? general : (id ? getPt(id) : null);
+        const p = id === GEN_ID ? general : (id && !String(act).startsWith('annu') ? getPt(id) : null);
         switch (act) {
             case 'new': openForm(); return;
+            case 'new-in-box': openForm(null, a.dataset.box); return;
+            case 'plan-fs': if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); return;
             case 'edit': if (detailId) openForm(detailId); return;
             case 'discharge-open': if (detailId) discharge(detailId); return;
             case 'discharge': discharge(id); return;
             case 'restore': restore(id); return;
+            case 'tx': openTx(id); return;
+            case 'tx-open': if (detailId) { flushSaves(); openTx(detailId); } return;
+            case 'annu-open': openAnnu(); return;
+            case 'annu-edit': { const on = !$('#dlg-annu').classList.contains('editing'); $('#dlg-annu').classList.toggle('editing', on); a.setAttribute('aria-pressed', on); renderAnnu(); return; }
+            case 'annu-add': openNum({ mode: 'entry' }); return;
+            case 'annu-import': $('#annu-file').click(); return;
+            case 'annu-pdf': if (annuPdf?.data) openPdf(); else $('#annu-file').click(); return;
+            case 'annu-ed': openNum({ mode: 'entry', id }); return;
+            case 'annu-del': delNum(id); return;
+            case 'annu-star': if (annu?.entries?.[id]) store.update(ANNU_ID, { [`entries.${id}.fav`]: !annu.entries[id].fav }); return;
+            case 'copy-num': copyText(a.dataset.copy, `${a.dataset.copy} copié`); return;
+            case 'link': {
+                const url = annu?.links?.[a.dataset.link];
+                if (url && !$('#dlg-annu').classList.contains('editing')) window.open(url, '_blank', 'noopener');
+                else openNum({ mode: 'link', link: a.dataset.link });
+                return;
+            }
             case 'restore-open': if (detailId) { const i = detailId; restore(i); } return;
             case 'purge': purge(id); return;
             case 'purge-open': if (detailId) purge(detailId); return;
             case 'purge-all': purgeAll(); return;
-            case 'ald-ready': if (detailId) { store.update(detailId, { ready: true, readyAt: Date.now(), updatedAt: Date.now() }); toast('Patient prêt à remonter', { icon: 'fa-door-open' }); } return;
+            case 'ald-ready': if (detailId) { store.update(detailId, { ready: true, readyAt: Date.now(), updatedAt: Date.now() }); toast('Patient prêt à remonter (signé)', { icon: 'fa-door-open' }); } return;
             case 'ald-reset': if (detailId && getPt(detailId)?.aldrete) store.update(detailId, { aldrete: DEL, updatedAt: Date.now() }); return;
-            case 'mark-ready': if (p) { store.update(id, { ready: true, readyAt: Date.now(), updatedAt: Date.now() }); toast('Patient prêt à remonter', { icon: 'fa-door-open' }); } return;
+            case 'mark-ready': if (p) { store.update(id, { ready: true, readyAt: Date.now(), updatedAt: Date.now() }); toast('Patient prêt à remonter (signé)', { icon: 'fa-door-open' }); } return;
             case 'toggle-avoir': if (p?.avoir?.[k]) store.update(id, { [`avoir.${k}.done`]: !p.avoir[k].done, updatedAt: Date.now() }); return;
             case 'del-avoir': if (p?.avoir?.[k]) store.update(id, { [`avoir.${k}`]: DEL, updatedAt: Date.now() }); return;
             case 'toggle-task': if (p?.tasks?.[k]) { const v = !p.tasks[k].done; store.update(id, { [`tasks.${k}.done`]: v, [`tasks.${k}.doneAt`]: v ? Date.now() : null, updatedAt: Date.now() }); } return;
             case 'del-task': if (p?.tasks?.[k]) store.update(id, { [`tasks.${k}`]: DEL, updatedAt: Date.now() }); return;
+            case 'toggle-presc': if (p?.presc?.[k]) { const v = !p.presc[k].done; store.update(id, { [`presc.${k}.done`]: v, [`presc.${k}.doneAt`]: v ? Date.now() : null, updatedAt: Date.now() }); } return;
+            case 'del-presc': if (p?.presc?.[k]) store.update(id, { [`presc.${k}`]: DEL, updatedAt: Date.now() }); return;
             case 'clear-done-general': {
                 const patch = {};
                 for (const [kk, t] of entriesOf(general?.tasks)) if (t.done) patch[`tasks.${kk}`] = DEL;
@@ -1831,14 +2622,53 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') dropdown.cla
 setInterval(() => { if (store && document.visibilityState === 'visible') renderAll(); }, 20000);
 
 /* ─────────────── Démarrage ─────────────── */
-const loader = $('#loader');
+/* Fin du squelette : fondu de 0,2 s, puis la vraie page apparaît en fondu à la même place */
+let skelDone = false;
+function endSkeleton() {
+    if (skelDone) return;
+    skelDone = true;
+    const html = document.documentElement;
+    html.classList.add('bx-skel-out');
+    setTimeout(() => {
+        html.classList.remove('bx-skel', 'bx-skel-out');
+        html.classList.add('bx-skel-in');
+        $('#bx-skel')?.remove(); $('.bx-sk-bnav')?.remove();
+        movePill(); requestAnimationFrame(movePill);
+        setTimeout(() => html.classList.remove('bx-skel-in'), 400);
+        setTimeout(showHello, 60);
+    }, 200);
+}
+setTimeout(endSkeleton, 15000);   /* filet de sécurité */
 function showGate(title, text) {
-    $('#loader-inner').hidden = true;
     $('#gate-title').textContent = title;
     $('#gate-text').textContent = text;
     $('#gate-card').hidden = false;
+    $('#gate').hidden = false;
+    endSkeleton();
+}
+/* « Bonjour / Bon après-midi / Bonsoir, <nom> » à chaque ouverture ou actualisation, ~3 s, comme sur TypixClin */
+let helloName = '';
+function showHello() {
+    if (!helloName) return;
+    const h = $('#header'), ic = h.querySelector('.logo-icon');
+    const hour = new Date().getHours();
+    const mot = hour >= 5 && hour < 12 ? 'Bonjour' : (hour >= 12 && hour < 18 ? 'Bon après-midi' : 'Bonsoir');
+    let el = $('#tpx-hello');
+    if (!el) { el = document.createElement('div'); el.id = 'tpx-hello'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite'); h.appendChild(el); }
+    el.innerHTML = `<span class="tpx-hi-mot">${mot},</span> <span class="user-name">${esc(helloName)}</span>`;
+    const place = () => {   /* à côté de l'icône du logo, sans déborder sur les boutons de droite */
+        const hr = h.getBoundingClientRect(), x = Math.round(ic.getBoundingClientRect().right - hr.left + 10);
+        const right = $('.header-actions').getBoundingClientRect().left - hr.left;
+        el.style.left = x + 'px'; el.style.maxWidth = Math.max(60, Math.round(right - 10 - x)) + 'px';
+    };
+    place();
+    addEventListener('resize', place);
+    void el.offsetWidth;
+    el.classList.add('is-on'); h.classList.add('tpx-hi-tel');
+    setTimeout(() => { el.classList.remove('is-on'); h.classList.remove('tpx-hi-tel'); removeEventListener('resize', place); }, 3200);
 }
 function setUserUI(name, email) {
+    helloName = String(name || '').trim();
     $('#profile-name').textContent = name || 'Administrateur';
     $('#profile-email').textContent = email || '';
     const parts = String(name || email || '?').trim().split(/[\s@.]+/).filter(Boolean);
@@ -1855,17 +2685,21 @@ function startApp(st) {
     store.subscribe(map => {
         general = map.get(GEN_ID) || null;
         map.delete(GEN_ID);
+        annu = map.get(ANNU_ID) || null;
+        map.delete(ANNU_ID);
+        annuPdf = map.get(ANNU_PDF_ID) || null;
+        map.delete(ANNU_PDF_ID);
         const act = new Map(), arc = new Map();
         for (const [id, p] of map) (p.archived ? arc : act).set(id, p);
         patients = act;
         archived = arc;
         renderAll();
+        checkReminders();
         if (first) {
             first = false;
             let saved = 'patients'; try { saved = sessionStorage.getItem('biboux_page') || 'patients'; } catch (e) {}
             goTo(saved, false);
-            loader.classList.add('hide');
-            setTimeout(movePill, 50);
+            setTimeout(endSkeleton, 60);   /* données affichées : le squelette s'efface (minuterie seule : marche aussi si l'onglet s'ouvre en arrière-plan) */
         }
     }, (state, err) => {
         if (state === 'error') {
@@ -1874,7 +2708,7 @@ function startApp(st) {
             showBanner(denied
                 ? '<b>Accès Firestore refusé.</b>Les règles de sécurité de BibouX ne sont pas encore publiées : ajoutez le bloc « biboux » de firestore.rules.PROPOSED dans la console Firebase (Firestore → Règles), puis rechargez.'
                 : '<b>Erreur de synchronisation.</b>' + esc(err?.message || 'Inconnue'));
-            if (first) { first = false; goTo('patients', false); loader.classList.add('hide'); }
+            if (first) { first = false; goTo('patients', false); endSkeleton(); }
         }
         setSync(state);
     });
