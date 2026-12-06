@@ -14729,6 +14729,9 @@ body.ecos-offline-locked .send-to-checklist-btn {
 .flash-end-stat.fail     { background: rgba(153,27,27,0.12); color: var(--tpx-status-bad); }
 .flash-end-stat.hesitant { background: rgba(245,158,11,0.12); color: var(--tpx-status-mid); }
 .flash-end-stat.know     { background: rgba(21,128,61,0.12); color: var(--tpx-status-good); }
+.flash-end-stat.easy     { background: rgba(14,165,233,0.12); color: #0369a1; }
+[data-theme="dark"] .flash-end-stat.easy { background: rgba(14,165,233,0.16); color: #7dd3fc; }
+:where(html[data-theme="pastel"]) .flash-end-stat.easy { background: rgba(107,160,199,0.12); color: #3f7fa8; }
 .flash-end-stat b { font-size: 1rem; }
 .flash-end-actions { display: flex; gap: 0.6rem; justify-content: center; flex-wrap: wrap; }
 .flash-redo-btn {
@@ -41523,6 +41526,7 @@ saveBtn.innerHTML =
     if (e.counter) e.counter.textContent='Terminé';
     if (!e.stage) return;
     var nf=results.fail.length, nh=results.hesitant.length, nk=results.know.length, total=nf+nh+nk;
+    var ne=(results.easy||[]).length, avecFacile=!!(s._fcEasy||ne); nk-=ne;   /* « Sues » sans les « Faciles », comptées à part */
     e.stage.innerHTML =
       '<div class="flash-end">' +
         '<div class="flash-end-icon"><i class="fas fa-circle-check"></i></div>' +
@@ -41532,6 +41536,7 @@ saveBtn.innerHTML =
           '<div class="flash-end-stat fail"><span>🔴 Ratées</span><b>' + nf + '</b></div>' +
           '<div class="flash-end-stat hesitant"><span>🟠 Hésitantes</span><b>' + nh + '</b></div>' +
           '<div class="flash-end-stat know"><span>🟢 Sues</span><b>' + nk + '</b></div>' +
+          (avecFacile ? '<div class="flash-end-stat easy"><span>🔵 Faciles</span><b>' + ne + '</b></div>' : '') +
         '</div>' +
         '<div class="flash-end-actions">' +
           (nf ? '<button class="flash-redo-btn" onclick="window._flashRedoFailed()"><i class="fas fa-rotate-left"></i> Refaire les ratées (' + nf + ')</button>' : '') +
@@ -63775,7 +63780,7 @@ html[data-theme="dark"] body .resource-box.ecos.overflow-btn.overflow-validated:
   }
   function onEval(s, card, rating) {
     if (!s._fcSeen) s._fcSeen = [];
-    if (s._fcSeen.indexOf(card) < 0) { s._fcSeen.push(card); var k = rating === 'easy' ? 'know' : rating; if (s.results[k]) s.results[k].push(card); }
+    if (s._fcSeen.indexOf(card) < 0) { s._fcSeen.push(card); var k = rating === 'easy' ? 'know' : rating; if (s.results[k]) s.results[k].push(card); if (rating === 'easy') (s.results.easy || (s.results.easy = [])).push(card); }
     if (S.mode === 'simple') { if (rating === 'fail') setTimeout(function () { card.lapses = num(card.lapses, 0) + 1; }, 0); return; }
     var x = compute(card, rating); if (!x) return;
     if (!card.lastReview) bumpNew();
@@ -63887,6 +63892,7 @@ html[data-theme="dark"] body .resource-box.ecos.overflow-btn.overflow-validated:
         }
       });
       var btns = stage.querySelector('.flash-eval-btns');
+      if (btns && S.mode !== 'simple' && S.easy && s) s._fcEasy = true;
       if (btns && S.mode !== 'simple' && S.easy && !btns.querySelector('.easy')) {
         btns.insertAdjacentHTML('beforeend', '<button class="flash-eval-btn easy" onclick="window._flashEval(\'easy\')">🔵 Facile<span class="flash-eval-btn-sub">' + esc(label(card, 'easy')) + '</span></button>');
       }
@@ -66550,6 +66556,14 @@ html[data-theme="pastel"] #sdd-notes-overlay .notes-modal-header .notes-action-b
     setInterval(suivre, 15000);
 })();
 </script>
+<style id="tpx-kbd-flash-css">
+@media (orientation: landscape) and (min-width: 700px) {
+  body.tc-kb-open .flash-edit-overlay.active .flash-edit-body { display: block !important; overflow-y: auto !important; -webkit-overflow-scrolling: touch; }
+  body.tc-kb-open .flash-edit-overlay.active .flash-edit-body > * + * { margin-top: .6rem !important; }
+  body.tc-kb-open .flash-edit-overlay.active .flash-edit-body .flash-rt-field { display: block !important; margin-bottom: 0 !important; }
+  body.tc-kb-open .flash-edit-overlay.active .flash-edit-body .flash-rt-editor { display: block !important; height: 110px !important; min-height: 0 !important; max-height: none !important; flex: none !important; overflow-y: auto !important; }
+}
+</style>
 <style id="tpx-wk-css">
 /* ═══════════ PLANNING : VUE SEMAINE ═══════════
    Bouton « Mois | Semaine » dans l'en-tête du Planning ; semaine en grille horaire (ordinateur, iPad) ou journée par
@@ -67484,6 +67498,10 @@ html body .pdd-chip.pdd-spec-btn.tpx-pdd-open .pdd-spec-pill { background: #fff 
 [data-theme="pastel"] .search-clear-btn { background: transparent; color: #a8a293; }
 @media (hover: hover) { [data-theme="pastel"] .search-clear-btn:hover { background: rgba(193, 103, 103, .15); color: #bb4545; } }
 [data-theme="pastel"] .search-clear-btn:active { background: rgba(193, 103, 103, .15); color: #bb4545; }
+
+/* clavier ouvert (tablette) : fenêtre calée en haut de la zone visible, son contenu défile */
+#tpx-wk-ov.is-clavier { align-items: flex-start; padding: .5rem; }
+#tpx-wk-ov.is-clavier .tpx-wk-dlg { max-height: 100%; }
 </style>
 <script id="tpx-wk-js">
 /* ═══════════ PLANNING : VUE SEMAINE ═══════════
@@ -68886,7 +68904,40 @@ html body .pdd-chip.pdd-spec-btn.tpx-pdd-open .pdd-spec-pill { background: #fff 
         ov.addEventListener('keydown', toucheFenetre);
         ov.addEventListener('input', saisie);
         ov.addEventListener('change', changement);
+        ov.addEventListener('focusin', function () { setTimeout(montrerSaisie, 60); });
         return ov;
+    }
+    /* ── clavier virtuel (tablette) : la fenêtre se cale dans la zone visible au-dessus du clavier, et le champ en cours
+       de saisie reste à l'écran avec ses suggestions (le reste défile dans la fenêtre). Téléphone : comportement existant. ── */
+    var _vvBranche = null, _kbRaf = 0;
+    function tablette() { try { return Math.min(screen.width || 0, screen.height || 0) >= 600 && !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); } catch (e) { return false; } }
+    function brancherClavier() {
+        var vv = window.visualViewport;
+        if (!vv || _vvBranche === vv) return;
+        _vvBranche = vv;
+        var f = function () { if (_kbRaf) return; _kbRaf = requestAnimationFrame(function () { _kbRaf = 0; ajusterClavier(); }); };
+        vv.addEventListener('resize', f); vv.addEventListener('scroll', f);
+    }
+    function ajusterClavier() {
+        if (!ov) return;
+        var vv = window.visualViewport;
+        var on = !!vv && ov.classList.contains('active') && tablette() && (window.innerHeight - vv.height) > 120;
+        ov.classList.toggle('is-clavier', on);
+        if (on) { ov.style.top = Math.max(0, vv.offsetTop) + 'px'; ov.style.height = vv.height + 'px'; ov.style.bottom = 'auto'; montrerSaisie(); }
+        else if (ov.style.height) { ov.style.top = ''; ov.style.height = ''; ov.style.bottom = ''; }
+    }
+    /* champ actif (et, pour le titre, ses suggestions) ramené dans la partie visible de la zone qui défile */
+    function montrerSaisie() {
+        if (!ov || !ov.classList.contains('is-clavier')) return;
+        var a = document.activeElement; if (!a || !dlg || !dlg.contains(a)) return;
+        var zone = a.closest('.settings-modal-body, .tpx-wk-lb, .tpx-wk-ll'); if (!zone) return;
+        var box = document.getElementById('tpx-wk-sug');
+        var bas = (a.id === 'tpx-wk-ft' && box && !box.hidden) ? box : a;
+        var z = zone.getBoundingClientRect(), h = a.getBoundingClientRect(), b = bas.getBoundingClientRect();
+        var d = 0;
+        if (b.bottom > z.bottom - 8) d = Math.min(b.bottom - z.bottom + 8, h.top - z.top - 8);   /* jamais au point de cacher le champ */
+        else if (h.top < z.top + 8) d = h.top - z.top - 8;
+        if (d) zone.scrollTop += d;
     }
     function ouvert() { return !!(ov && ov.classList.contains('active') && !ov.classList.contains('closing')); }
     function entete(icone, titre) {
@@ -68902,6 +68953,7 @@ html body .pdd-chip.pdd-spec-btn.tpx-pdd-open .pdd-spec-pill { background: #fff 
         if (!ov.classList.contains('active')) { S.opener = opener || null; verrou(true); }
         ov.classList.remove('closing');
         ov.classList.add('active');
+        brancherClavier(); ajusterClavier();
     }
     /* fermeture animée comme les autres fenêtres ; le défilement de la page n'est rendu qu'une fois la fenêtre
        entièrement disparue (sinon la barre de défilement revient pendant l'animation et tout se décale) */
@@ -68910,7 +68962,7 @@ html body .pdd-chip.pdd-spec-btn.tpx-pdd-open .pdd-spec-pill { background: #fff 
         fermerMenu();
         S.dlg = null; S.sug = []; S.sugI = -1;
         var op = S.opener; S.opener = null;
-        var fin = function () { ov.classList.remove('active', 'closing'); verrou(false); };
+        var fin = function () { ov.classList.remove('active', 'closing'); verrou(false); ajusterClavier(); };
         if (sobre()) fin(); else { ov.classList.add('closing'); _fermeT = setTimeout(fin, 180); }
         if (S.attente) rendre();
         try {
@@ -70192,7 +70244,7 @@ html body .pdd-chip.pdd-spec-btn.tpx-pdd-open .pdd-spec-pill { background: #fff 
     }
     var _rechT = 0;
     function saisie(ev) {
-        if (ev.target && ev.target.id === 'tpx-wk-ft') { verrouTitre(); effacerErreurs(); suggerer(); }
+        if (ev.target && ev.target.id === 'tpx-wk-ft') { verrouTitre(); effacerErreurs(); suggerer(); montrerSaisie(); }
         if (ev.target && ev.target.id === 'tpx-wk-lq' && S.dlg) {
             S.dlg.lq = ev.target.value;
             var x = dlg.querySelector('.tpx-wk-lqx'); if (x) x.hidden = !ev.target.value;
@@ -70672,6 +70724,7 @@ html body .pdd-chip.pdd-spec-btn.tpx-pdd-open .pdd-spec-pill { background: #fff 
     function essai(n) { if (init()) return; if (n > 150) return; setTimeout(function () { essai(n + 1); }, 100); }
 
     window.tpxWk = {
+        _clavier: ajusterClavier,
         lienFait: lienFait,
         defaut: function (v) { definirDefaut(v, true); },
         ouvrirSemaine: ouvrirSemaine,
