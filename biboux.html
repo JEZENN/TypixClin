@@ -623,7 +623,7 @@ textarea.inp { resize: vertical; line-height: 1.5; min-height: 6.5rem; }
     .blk { padding: .9rem; }
     .timer-big { font-size: 2rem; }
     /* Raccourcis collés en haut de la fiche : ils restent accessibles et ne font défiler QUE le contenu */
-    .jump { display: flex; gap: .4rem; overflow-x: auto; position: sticky; top: 0; z-index: 3; margin: -1rem -1rem .9rem; padding: .65rem 1rem; background: color-mix(in srgb, var(--white) 94%, transparent); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border-bottom: 1px solid var(--gray-100); scrollbar-width: none; }
+    .jump { display: flex; gap: .4rem; overflow-x: auto; position: sticky; top: -1rem; z-index: 3; margin: -1rem -1rem .9rem; padding: .65rem 1rem; background: color-mix(in srgb, var(--white) 94%, transparent); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border-bottom: 1px solid var(--gray-100); scrollbar-width: none; }
     .ald-opts label { padding: .45rem .45rem; font-size: .72rem; }
     .arc-head { flex-wrap: wrap; }
     .row-actions .btn-txt { display: none; }
@@ -986,7 +986,32 @@ function timeToMs(hhmm, mode = 'past') {
 const upperName = p => (p.nom || '').toUpperCase();
 const fullName = p => (upperName(p) + (p.prenom ? ' ' + p.prenom : '')).trim() || 'Patient';
 
-const MIN_OPTIONS = [30, 45, 60, 90, 120, 180, 240, 360];
+/* Surveillance minimale : 1 h par défaut, pas de 15 min avec − / +, pastilles présélectionnées */
+const DUR_PRESETS = [60, 90, 120, 210, 240, 360];
+const DUR_STEP = 15, DUR_MIN = 15, DUR_MAX = 24 * 60, DUR_DEFAULT = 60;
+const durLabel = m => m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + pad(m % 60) : '');
+
+/* Score d'Aldrete modifié : 5 critères notés 0 à 2 ; sortie de SSPI possible si score ≥ 9/10 */
+const ALDRETE = [
+    { k: 'act', label: 'Activité motrice', o: ['Aucun mouvement', 'Bouge 2 membres', 'Bouge les 4 membres'] },
+    { k: 'resp', label: 'Respiration', o: ['Apnée', 'Dyspnée ou respiration limitée', 'Respire amplement, tousse'] },
+    { k: 'circ', label: 'Circulation (PA / valeur préop)', o: ['Écart ≥ 50 %', 'Écart 20 à 49 %', 'Écart < 20 %'] },
+    { k: 'consc', label: 'Conscience', o: ['Ne répond pas', 'Réveillable à l\'appel', 'Complètement réveillé'] },
+    { k: 'spo2', label: 'SpO₂', o: ['< 90 % malgré O₂', '> 90 % sous O₂', '> 92 % en air ambiant'] }
+];
+const ALD_EXTRA = [
+    { k: 'douleur', label: 'Douleur contrôlée (EVA ≤ 3)' },
+    { k: 'nvpo', label: 'Pas de nausées ni vomissements' },
+    { k: 'saign', label: 'Pas de saignement anormal, pansement propre' }
+];
+const ALD_MIN_OK = 9;
+function aldreteOf(p) {
+    const a = p.aldrete || {};
+    const vals = ALDRETE.map(x => a[x.k]).filter(v => v === 0 || v === 1 || v === 2);
+    const score = vals.reduce((s, v) => s + v, 0);
+    const complete = vals.length === ALDRETE.length;
+    return { n: vals.length, score, complete, started: vals.length > 0, ok: complete && score >= ALD_MIN_OK, extras: ALD_EXTRA.filter(x => a['x_' + x.k]).length, at: a.at || null };
+}
 const GEN_ID = 'general-tasks';   /* document des tâches générales (non liées à un patient), même collection */
 const CATS = [
     { k: 'bio', label: 'Bio', icon: 'fa-vial' },
@@ -1056,6 +1081,98 @@ function setSync(state) {
 addEventListener('online', () => setSync(lastSync === 'offline' ? 'pending' : lastSync));
 addEventListener('offline', () => setSync('offline'));
 
+/* ─────────────── Rendu sans saccade ───────────────
+   Remplacer tout le HTML à chaque actualisation (toutes les 20 s, à chaque synchro) recrée les cartes
+   et les fait « sauter ». Ici on compare l'ancien et le nouveau contenu et on ne modifie que ce qui a
+   changé (un chiffre, une couleur…). Les éléments marqués data-key sont reconnus d'un rendu à l'autre :
+   seuls les vrais nouveaux s'animent. */
+function syncAttrs(a, b) {
+    for (const { name } of [...a.attributes]) if (!b.hasAttribute(name)) a.removeAttribute(name);
+    for (const { name, value } of [...b.attributes]) {
+        const v = name === 'class' && a.classList.contains('anim-in') ? value + ' anim-in' : value;
+        if (a.getAttribute(name) !== v) a.setAttribute(name, v);
+    }
+}
+function morphNode(a, b, anim) {
+    if (a.nodeType !== 1) { if (a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue; return; }
+    syncAttrs(a, b);
+    morphKids(a, b, anim);
+}
+const sameKind = (a, b) => a.nodeType === b.nodeType && (a.nodeType !== 1 || (a.tagName === b.tagName && !a.dataset.key));
+function morphKids(from, to, anim) {
+    const keyed = new Map();
+    for (const c of from.children) if (c.dataset.key) keyed.set(c.dataset.key, c);
+    let cur = from.firstChild;
+    for (const n of [...to.childNodes]) {
+        const key = n.nodeType === 1 ? n.dataset.key : '';
+        let m = null;
+        if (key) { m = keyed.get(key) || null; keyed.delete(key); }
+        else if (cur && sameKind(cur, n)) m = cur;
+        if (m) {
+            if (m === cur) cur = cur.nextSibling;
+            else { m.classList.remove('anim-in'); from.insertBefore(m, cur); }   /* déplacé : sans rejouer l'animation */
+            morphNode(m, n, anim);
+        } else {
+            if (key && anim) n.classList.add('anim-in');
+            from.insertBefore(n, cur);
+        }
+    }
+    while (cur) { const nx = cur.nextSibling; cur.remove(); cur = nx; }
+}
+function renderInto(el, html) {
+    if (el._html === html) return;           /* rien n'a changé : on ne touche à rien */
+    const anim = el._html !== undefined;      /* premier affichage : pas d'animation */
+    el._html = html;
+    const tpl = document.createElement('template');
+    tpl.innerHTML = html;
+    morphKids(el, tpl.content, anim);
+}
+
+/* Appui long sur − / + : répète (comme dans TypixClin) */
+function holdRepeat(el, fn) {
+    let t1 = null, t2 = null, viaPointer = false;
+    const stop = () => { clearTimeout(t1); clearInterval(t2); t1 = t2 = null; };
+    el.addEventListener('pointerdown', e => {
+        if (e.button != null && e.button !== 0) return;
+        viaPointer = true; stop(); fn();
+        t1 = setTimeout(() => { t2 = setInterval(fn, 150); }, 400);
+    });
+    ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture', 'blur'].forEach(ev => el.addEventListener(ev, stop));
+    el.addEventListener('contextmenu', e => e.preventDefault());
+    el.addEventListener('click', () => { if (viaPointer) { viaPointer = false; return; } fn(); });   /* clavier : un pas */
+}
+
+/* Sélecteur de durée : − [h] [min] + et pastilles */
+function makeDur(root, onChange) {
+    const h = root.querySelector('[data-h]'), m = root.querySelector('[data-m]'), chips = root.querySelector('.dur-chips');
+    chips.innerHTML = DUR_PRESETS.map(v => `<button type="button" class="dur-chip" data-min="${v}" aria-pressed="false">${durLabel(v)}</button>`).join('');
+    let val = DUR_DEFAULT;
+    const read = () => (parseInt(h.value.replace(/\D/g, ''), 10) || 0) * 60 + (parseInt(m.value.replace(/\D/g, ''), 10) || 0);
+    const paintChips = v => chips.querySelectorAll('.dur-chip').forEach(c => { const on = +c.dataset.min === v; c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); });
+    const paint = () => { h.value = Math.floor(val / 60); m.value = pad(val % 60); paintChips(val); };
+    const set = (v, fire) => {
+        v = Math.max(DUR_MIN, Math.min(DUR_MAX, Math.round(v)));
+        const changed = v !== val;
+        val = v; paint();
+        if (fire && changed && onChange) onChange(val);
+    };
+    holdRepeat(root.querySelector('[data-step="-"]'), () => set(Math.ceil(val / DUR_STEP) * DUR_STEP - DUR_STEP, true));
+    holdRepeat(root.querySelector('[data-step="+"]'), () => set(Math.floor(val / DUR_STEP) * DUR_STEP + DUR_STEP, true));
+    chips.addEventListener('click', e => { const c = e.target.closest('.dur-chip'); if (c) set(+c.dataset.min, true); });
+    for (const i of [h, m]) {
+        i.addEventListener('focus', () => i.select());
+        i.addEventListener('input', () => { const clean = i.value.replace(/\D/g, '').slice(0, 2); if (clean !== i.value) i.value = clean; paintChips(read()); });
+        i.addEventListener('change', () => { const v = read(); v ? set(v, true) : paint(); });
+        i.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); i.blur(); } });
+    }
+    paint();
+    return {
+        get() { const v = read(); if (v) set(v, false); return val; },
+        set(v) { set(v || DUR_DEFAULT, false); },
+        busy: () => root.contains(document.activeElement)
+    };
+}
+
 /* ─────────────── Couches de stockage ─────────────── */
 function applyPatch(obj, patch) {
     for (const [k, v] of Object.entries(patch)) {
@@ -1123,8 +1240,11 @@ let detailId = null;
 let editingId = null;
 let general = null;   /* { kind: 'general', tasks: { id: { text, done, doneAt, createdAt } } } */
 let prevAlertCount = -1;
+let archived = new Map();   /* patients sortis (archived: true), même collection */
+const getPt = id => patients.get(id) || archived.get(id);
 
 function timing(p, now = Date.now()) {
+    if (p.archived && p.dischargedAt) now = p.dischargedAt;   /* patient sorti : durée figée à l'heure de sortie */
     const el = Math.max(0, now - (p.arrivalAt || now));
     const min = (p.minSurv || 60) * MIN;
     const st = el < min ? 'surv' : (el < min + 60 * MIN ? 'ok' : 'long');
@@ -1157,29 +1277,31 @@ function renderPatients(now) {
     const grid = $('#pt-grid');
     const list = sortedPatients();
     if (!list.length) {
-        grid.innerHTML = `<div class="empty" style="grid-column:1/-1"><div class="empty-ico"><i class="fas fa-bed-pulse"></i></div><h3>Aucun patient en salle de réveil</h3><p>Ajoutez un patient dès son arrivée : l'heure est notée automatiquement.</p><button class="btn btn-primary" type="button" data-act="new"><i class="fas fa-plus"></i> Ajouter un patient</button></div>`;
+        renderInto(grid, `<div class="empty" data-key="empty" style="grid-column:1/-1"><div class="empty-ico"><i class="fas fa-bed-pulse"></i></div><h3>Aucun patient en salle de réveil</h3><p>Ajoutez un patient dès son arrivée : l'heure est notée automatiquement.</p><button class="btn btn-primary" type="button" data-act="new"><i class="fas fa-plus"></i> Ajouter un patient</button></div>`);
         return;
     }
-    grid.innerHTML = list.map(([id, p]) => {
+    renderInto(grid, list.map(([id, p]) => {
         const t = timing(p, now);
+        const ald = aldreteOf(p);
         const avoir = entriesOf(p.avoir).filter(([, a]) => !a.done);
         const late = avoir.filter(([, a]) => !a.due || a.due <= now).length;
         const tasks = entriesOf(p.tasks);
         const tDone = tasks.filter(([, x]) => x.done).length;
         const meta = esc([p.age ? p.age + ' ans' : '', p.intervention || ''].filter(Boolean).join(' · ')) || '<span style="color:var(--gray-400)">Intervention non renseignée</span>';
-        return `<button type="button" class="pt-card st-${t.st}${p.ready ? ' is-ready' : ''}" data-open="${esc(id)}">
+        return `<button type="button" class="pt-card st-${t.st}${p.ready ? ' is-ready' : ''}" data-open="${esc(id)}" data-key="${esc(id)}">
             <div class="pt-top">${p.box ? `<span class="pt-box">Box ${esc(p.box)}</span>` : '<span></span>'}<span class="st-chip"><i class="fas ${ST_ICON[t.st]}"></i>${ST_LABEL[t.st]}</span></div>
             <div class="pt-name">${esc(upperName(p))} <span>${esc(p.prenom || '')}</span></div>
             <div class="pt-meta">${meta}</div>
             <div class="pt-time"><i class="far fa-clock"></i><b>${fmtDur(t.el)}</b><span>depuis ${fmtTime(p.arrivalAt)} · min. ${fmtDur(t.min)}</span></div>
             <div class="bar"><span style="width:${t.pct}%"></span></div>
-            ${(p.ready || avoir.length || tasks.length) ? `<div class="pt-foot">
+            ${(p.ready || avoir.length || tasks.length || ald.started) ? `<div class="pt-foot">
                 ${p.ready ? `<span class="pt-tag ready"><i class="fas fa-door-open"></i>Prêt à remonter${p.service ? ' · ' + esc(p.service) : ''}</span>` : ''}
                 ${avoir.length ? `<span class="pt-tag ${late ? 'warn' : ''}"><i class="fas fa-eye"></i>${avoir.length} à voir</span>` : ''}
                 ${tasks.length ? `<span class="pt-tag"><i class="fas fa-list-check"></i>${tDone}/${tasks.length}</span>` : ''}
+                ${ald.started ? `<span class="pt-tag ${ald.ok ? 'good' : (ald.complete ? 'warn' : '')}"><i class="fas fa-clipboard-check"></i>Aldrete ${ald.complete ? ald.score + '/10' : ald.n + '/5'}</span>` : ''}
             </div>` : ''}
         </button>`;
-    }).join('');
+    }).join(''));
 }
 
 /* ─────────────── Rendu : alertes ─────────────── */
@@ -1187,7 +1309,7 @@ function avoirRow({ id, p, k, a }, now) {
     const c = catOf(a.cat);
     const late = a.due && a.due <= now;
     const sub = a.due ? (late ? `Disponible depuis ${fmtTime(a.due)}` : `Disponible vers ${fmtTime(a.due)}`) : 'À voir';
-    return `<li class="row">
+    return `<li class="row" data-key="a-${esc(id)}-${esc(k)}">
         <button type="button" class="chk" data-act="toggle-avoir" data-id="${esc(id)}" data-k="${esc(k)}" aria-label="Marquer comme vu"><i class="fas fa-check"></i></button>
         <div class="row-main" data-open="${esc(id)}">
             <div class="row-title"><span class="cat cat-${c.k}"><i class="fas ${c.icon}"></i>${c.label}</span> ${esc(a.text || '')}</div>
@@ -1199,20 +1321,20 @@ function renderAlerts(now, al) {
     const wrap = $('#alerts-wrap');
     const { ready, evaluate, avoirNow, avoirLater } = al;
     if (!ready.length && !evaluate.length && !avoirNow.length && !avoirLater.length) {
-        wrap.innerHTML = `<div class="empty"><div class="empty-ico" style="color:var(--success);background:var(--success-light)"><i class="fas fa-check-double"></i></div><h3>Rien à signaler</h3><p>Les patients prêts à sortir et les résultats à voir apparaîtront ici.</p></div>`;
+        renderInto(wrap, `<div class="empty" data-key="empty"><div class="empty-ico" style="color:var(--success);background:var(--success-light)"><i class="fas fa-check-double"></i></div><h3>Rien à signaler</h3><p>Les patients prêts à sortir et les résultats à voir apparaîtront ici.</p></div>`);
         return;
     }
-    const sec = (title, icon, color, count, body) => `<div class="section-card"><div class="section-header"><div class="section-title" style="--c:${color}"><span class="ico"><i class="fas ${icon}"></i></span>${title}</div><span class="section-count">${count}</span></div><ul class="row-list">${body}</ul></div>`;
+    const sec = (title, icon, color, count, body) => `<div class="section-card" data-key="s-${icon}"><div class="section-header"><div class="section-title" style="--c:${color}"><span class="ico"><i class="fas ${icon}"></i></span>${title}</div><span class="section-count">${count}</span></div><ul class="row-list">${body}</ul></div>`;
     let h = '';
-    if (ready.length) h += sec('Prêts à remonter', 'fa-door-open', 'var(--st-ready)', ready.length, ready.map(({ id, p }) => `<li class="row">
+    if (ready.length) h += sec('Prêts à remonter', 'fa-door-open', 'var(--st-ready)', ready.length, ready.map(({ id, p }) => `<li class="row" data-key="r-${esc(id)}">
         <div class="row-main" data-open="${esc(id)}"><div class="row-title"><span class="who">${esc(fullName(p))}</span>${p.box ? ' · Box ' + esc(p.box) : ''}</div><div class="row-sub">${p.service ? 'Remonte en ' + esc(p.service) : 'Service non renseigné'}${p.readyAt ? ' · prêt depuis ' + fmtDur(now - p.readyAt) : ''}</div></div>
         <div class="row-actions"><button type="button" class="btn btn-danger btn-sm" data-act="discharge" data-id="${esc(id)}"><i class="fas fa-right-from-bracket"></i> Sortie</button></div></li>`).join(''));
-    if (evaluate.length) h += sec('Sortie à évaluer', 'fa-circle-check', 'var(--st-ok)', evaluate.length, evaluate.map(({ id, p, t }) => `<li class="row">
-        <div class="row-main" data-open="${esc(id)}"><div class="row-title"><span class="who">${esc(fullName(p))}</span>${p.box ? ' · Box ' + esc(p.box) : ''}</div><div class="row-sub" style="color:var(--st-${t.st})">Surveillance min. (${fmtDur(t.min)}) atteinte depuis ${fmtDur(now - t.reachAt)}</div></div>
-        <div class="row-actions"><button type="button" class="btn btn-ghost btn-sm" data-act="mark-ready" data-id="${esc(id)}"><i class="fas fa-check"></i> Prêt</button></div></li>`).join(''));
+    if (evaluate.length) h += sec('Sortie à évaluer', 'fa-circle-check', 'var(--st-ok)', evaluate.length, evaluate.map(({ id, p, t }) => { const ald = aldreteOf(p); return `<li class="row" data-key="e-${esc(id)}">
+        <div class="row-main" data-open="${esc(id)}"><div class="row-title"><span class="who">${esc(fullName(p))}</span>${p.box ? ' · Box ' + esc(p.box) : ''}</div><div class="row-sub" style="color:var(--st-${t.st})">Surveillance min. (${fmtDur(t.min)}) atteinte depuis ${fmtDur(now - t.reachAt)} · ${ald.complete ? 'Aldrete ' + ald.score + '/10' + (ald.ok ? ' ✓' : ' (≥ 9 requis)') : 'Aldrete à faire'}</div></div>
+        <div class="row-actions"><button type="button" class="btn btn-ghost btn-sm" data-act="mark-ready" data-id="${esc(id)}"><i class="fas fa-check"></i> Prêt</button></div></li>`; }).join(''));
     if (avoirNow.length) h += sec('Résultats à voir', 'fa-eye', 'var(--danger)', avoirNow.length, avoirNow.map(x => avoirRow(x, now)).join(''));
     if (avoirLater.length) h += sec('Plus tard', 'fa-clock', 'var(--gray-500)', avoirLater.length, avoirLater.map(x => avoirRow(x, now)).join(''));
-    wrap.innerHTML = h;
+    renderInto(wrap, h);
 }
 
 /* ─────────────── Rendu : tâches ─────────────── */
@@ -1224,7 +1346,7 @@ function orderTasks(o) {
     return { todo, done, list: todo.concat(done) };
 }
 function taskRow(ownerId, k, t, openable) {
-    return `<li class="row ${t.done ? 'done' : ''}">
+    return `<li class="row ${t.done ? 'done' : ''}" data-key="${esc(ownerId)}-${esc(k)}">
         <button type="button" class="chk ${t.done ? 'on' : ''}" data-act="toggle-task" data-id="${esc(ownerId)}" data-k="${esc(k)}" aria-label="${t.done ? 'Marquer à faire' : 'Marquer comme fait'}"><i class="fas fa-check"></i></button>
         <div class="row-main" ${openable ? `data-open="${esc(ownerId)}"` : ''} style="${openable ? '' : 'cursor:default'}"><div class="row-title">${esc(t.text)}</div>${t.done && t.doneAt ? `<div class="row-sub">Fait à ${fmtTime(t.doneAt)}</div>` : ''}</div>
         <button type="button" class="del" data-act="del-task" data-id="${esc(ownerId)}" data-k="${esc(k)}" aria-label="Supprimer la tâche"><i class="fas fa-trash-can"></i></button>
@@ -1234,7 +1356,7 @@ function renderTodo() {
     /* Tâches générales : la carte et son champ d'ajout sont fixes (le texte en cours de frappe n'est jamais effacé) */
     const g = orderTasks(general?.tasks);
     $('#gen-count').textContent = g.list.length ? (g.todo.length ? `${g.todo.length} à faire` : 'Tout est fait') : '';
-    $('#gen-list').innerHTML = g.list.map(([k, t]) => taskRow(GEN_ID, k, t, false)).join('');
+    renderInto($('#gen-list'), g.list.map(([k, t]) => taskRow(GEN_ID, k, t, false)).join(''));
     $('#gen-foot').hidden = !g.done.length;
     $('#gen-clear-n').textContent = g.done.length;
 
@@ -1242,11 +1364,45 @@ function renderTodo() {
     const wrap = $('#todo-wrap');
     const groups = sortedPatients().map(([id, p]) => ({ id, p, t: orderTasks(p.tasks) })).filter(x => x.t.list.length);
     if (!groups.length) {
-        wrap.innerHTML = `<p class="hint" style="text-align:center;padding:.5rem 0 1rem">Les tâches liées à un patient s'ajoutent depuis sa fiche (prescription, appel, contrôle…).</p>`;
+        renderInto(wrap, `<p class="hint" data-key="empty" style="text-align:center;padding:.5rem 0 1rem">Les tâches liées à un patient s'ajoutent depuis sa fiche (prescription, appel, contrôle…).</p>`);
         return;
     }
-    wrap.innerHTML = groups.map(x => `<div class="section-card"><div class="section-header" data-open="${esc(x.id)}" style="cursor:pointer"><div class="section-title" style="--c:var(--success)"><span class="ico"><i class="fas fa-user"></i></span>${esc(fullName(x.p))}${x.p.box ? `<span class="pt-box">Box ${esc(x.p.box)}</span>` : ''}</div><span class="section-count">${x.t.todo.length ? x.t.todo.length + ' à faire' : 'Tout est fait'}</span></div><ul class="row-list">` +
-        x.t.list.map(([k, t]) => taskRow(x.id, k, t, true)).join('') + `</ul></div>`).join('');
+    renderInto(wrap, groups.map(x => `<div class="section-card" data-key="g-${esc(x.id)}"><div class="section-header" data-open="${esc(x.id)}" style="cursor:pointer"><div class="section-title" style="--c:var(--success)"><span class="ico"><i class="fas fa-user"></i></span>${esc(fullName(x.p))}${x.p.box ? `<span class="pt-box">Box ${esc(x.p.box)}</span>` : ''}</div><span class="section-count">${x.t.todo.length ? x.t.todo.length + ' à faire' : 'Tout est fait'}</span></div><ul class="row-list">` +
+        x.t.list.map(([k, t]) => taskRow(x.id, k, t, true)).join('') + `</ul></div>`).join(''));
+}
+
+/* ─────────────── Rendu : anciens patients ─────────────── */
+const dayKey = ms => { const d = new Date(ms); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+function dayLabel(ms) {
+    const k = dayKey(ms), today = dayKey(Date.now()), y = dayKey(Date.now() - 864e5);
+    if (k === today) return "Aujourd'hui";
+    if (k === y) return 'Hier';
+    const s = new Date(ms).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+    return s.charAt(0).toUpperCase() + s.slice(1);
+}
+function renderArchive() {
+    const wrap = $('#archive-wrap');
+    const list = [...archived.entries()].sort((a, b) => (b[1].dischargedAt || 0) - (a[1].dischargedAt || 0));
+    $('#arc-purge-all').hidden = list.length < 2;
+    if (!list.length) {
+        renderInto(wrap, `<div class="empty" data-key="empty"><div class="empty-ico" style="color:var(--gray-500);background:var(--gray-100)"><i class="fas fa-box-archive"></i></div><h3>Aucun ancien patient</h3><p>Quand vous faites « Sortie du patient », il arrive ici au lieu d'être effacé.</p></div>`);
+        return;
+    }
+    const groups = new Map();
+    for (const [id, p] of list) {
+        const k = dayKey(p.dischargedAt || 0);
+        if (!groups.has(k)) groups.set(k, { label: dayLabel(p.dischargedAt || 0), items: [] });
+        groups.get(k).items.push([id, p]);
+    }
+    renderInto(wrap, [...groups.entries()].map(([k, g]) => `<div class="section-card" data-key="d-${k}"><div class="section-header"><div class="section-title" style="--c:var(--gray-500)"><span class="ico"><i class="fas fa-calendar-day"></i></span>${g.label}</div><span class="section-count">${g.items.length} patient${g.items.length > 1 ? 's' : ''}</span></div><ul class="row-list">` +
+        g.items.map(([id, p]) => {
+            const ald = aldreteOf(p);
+            const bits = [p.intervention ? esc(p.intervention) : '', `${fmtTime(p.arrivalAt)} → ${fmtTime(p.dischargedAt)} (${fmtDur((p.dischargedAt || 0) - (p.arrivalAt || 0))})`, ald.complete ? 'Aldrete ' + ald.score + '/10' : '', p.service ? 'Remonté en ' + esc(p.service) : ''].filter(Boolean).join(' · ');
+            return `<li class="row" data-key="${esc(id)}">
+                <div class="row-main" data-open="${esc(id)}"><div class="row-title"><span class="who">${esc(fullName(p))}</span>${p.box ? ' · Box ' + esc(p.box) : ''}</div><div class="row-sub">${bits}</div></div>
+                <div class="row-actions"><button type="button" class="btn btn-ghost btn-sm" data-act="restore" data-id="${esc(id)}" title="Remettre en salle de réveil" aria-label="Remettre en salle de réveil"><i class="fas fa-rotate-left"></i><span class="btn-txt"> Remettre</span></button><button type="button" class="btn btn-danger btn-sm" data-act="purge" data-id="${esc(id)}" title="Supprimer définitivement" aria-label="Supprimer définitivement"><i class="fas fa-trash-can"></i></button></div>
+            </li>`;
+        }).join('') + `</ul></div>`).join(''));
 }
 
 /* ─────────────── Compteurs ─────────────── */
@@ -1281,6 +1437,7 @@ function renderAll() {
     renderPatients(now);
     renderAlerts(now, al);
     renderTodo();
+    renderArchive();
     renderCounters(now, al);
     if (detailId) renderDetail();
 }
@@ -1293,7 +1450,7 @@ function movePill() {
     pill.style.transform = `translateX(${btn.offsetLeft}px)`;
 }
 function goTo(page, animate = true) {
-    if (!['patients', 'alerts', 'todo'].includes(page)) page = 'patients';
+    if (!['patients', 'alerts', 'todo', 'archive'].includes(page)) page = 'patients';
     const changed = page !== currentPage;
     currentPage = page;
     $$('[data-page]').forEach(b => { const on = b.dataset.page === page; b.classList.toggle('active', on); b.setAttribute('aria-current', on ? 'page' : 'false'); });
@@ -1328,33 +1485,38 @@ $$('dialog.dlg').forEach(d => {
         }
     });
 });
-function confirmDlg({ title, text, ok = 'Confirmer' }) {
+function confirmDlg({ title, text, ok = 'Confirmer', icon = 'fa-right-from-bracket' }) {
     const d = $('#dlg-confirm');
     $('#cf-title').textContent = title;
     $('#cf-text').textContent = text;
-    $('#cf-ok').innerHTML = `<i class="fas fa-right-from-bracket"></i> ${esc(ok)}`;
+    $('#cf-icon').className = 'fas ' + icon;
+    $('#cf-ok').innerHTML = `<i class="fas ${icon}"></i> ${esc(ok)}`;
     d.returnValue = '';
     openDlg(d);
-    return new Promise(res => d.addEventListener('close', () => { const v = d.returnValue === 'ok'; d.returnValue = ''; res(v); }, { once: true }));
+    /* Réponse prise dès l'appui sur le bouton (l'événement « close » peut arriver en retard) */
+    const form = d.querySelector('form');
+    return new Promise(res => {
+        let done = false;
+        const fin = v => { if (done) return; done = true; form.removeEventListener('submit', onSub); d.removeEventListener('close', onClose); d.returnValue = ''; res(v); };
+        const onSub = e => fin((e.submitter && e.submitter.value) === 'ok');
+        const onClose = () => fin(d.returnValue === 'ok');
+        form.addEventListener('submit', onSub);
+        d.addEventListener('close', onClose);
+    });
 }
 
 /* ─────────────── Formulaire patient ─────────────── */
-const minSeg = (container, name, current) => {
-    container.innerHTML = MIN_OPTIONS.map(m => `<input type="radio" name="${name}" id="${name}-${m}" value="${m}" ${m === current ? 'checked' : ''}><label for="${name}-${m}">${m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) : '')}</label>`).join('');
-};
+const durForm = makeDur($('#f-dur'));
 function openForm(id = null) {
     editingId = id;
-    const p = id ? patients.get(id) : null;
+    const p = id ? getPt(id) : null;
     const f = $('#pt-form');
     f.reset();
     $('#form-err').textContent = '';
     $('#form-title').textContent = p ? 'Modifier le patient' : 'Nouveau patient';
     $('#form-icon').className = 'fas ' + (p ? 'fa-pen' : 'fa-user-plus');
     $('#form-submit-lbl').textContent = p ? 'Enregistrer' : 'Ajouter';
-    let lastMin = 60; try { lastMin = parseInt(localStorage.getItem('biboux_minsurv'), 10) || 60; } catch (e) {}
-    const curMin = p ? (p.minSurv || 60) : lastMin;
-    minSeg($('#f-min-seg'), 'fmin', curMin);
-    $('#f-min-custom').value = MIN_OPTIONS.includes(curMin) ? '' : curMin;
+    durForm.set(p ? (p.minSurv || DUR_DEFAULT) : DUR_DEFAULT);
     $('#f-nom').value = p?.nom || '';
     $('#f-prenom').value = p?.prenom || '';
     $('#f-age').value = p?.age ?? '';
@@ -1365,22 +1527,17 @@ function openForm(id = null) {
     openDlg($('#dlg-form'));
     if (!matchMedia('(pointer: coarse)').matches || !p) setTimeout(() => $('#f-nom').focus(), 60);
 }
-$('#f-min-custom').addEventListener('input', e => { if (e.target.value) $$('#f-min-seg input').forEach(i => i.checked = false); });
-$('#f-min-seg').addEventListener('change', () => { $('#f-min-custom').value = ''; });
 $('#pt-form').addEventListener('submit', e => {
     e.preventDefault();
     const nom = $('#f-nom').value.trim();
     if (!nom) { $('#form-err').textContent = 'Indiquez au moins un nom (ou des initiales).'; $('#f-nom').focus(); return; }
     const ageRaw = $('#f-age').value.trim();
     const age = ageRaw === '' ? null : Math.max(0, Math.min(120, parseInt(ageRaw, 10) || 0));
-    const custom = parseInt($('#f-min-custom').value, 10);
-    const checked = $('#f-min-seg input:checked');
-    const minSurv = custom > 0 ? Math.min(1440, custom) : (checked ? parseInt(checked.value, 10) : 60);
-    const arrivalAt = timeToMs($('#f-arr').value, 'past') ?? (editingId ? patients.get(editingId)?.arrivalAt : Date.now()) ?? Date.now();
+    const minSurv = durForm.get();
+    const arrivalAt = timeToMs($('#f-arr').value, 'past') ?? (editingId ? getPt(editingId)?.arrivalAt : Date.now()) ?? Date.now();
     const fields = { nom, prenom: $('#f-prenom').value.trim(), age, box: $('#f-box').value.trim(), intervention: $('#f-interv').value.trim(), service: $('#f-service').value.trim(), minSurv, arrivalAt };
-    try { localStorage.setItem('biboux_minsurv', String(minSurv)); } catch (x) {}
     closeDlg($('#dlg-form'));
-    if (editingId && patients.has(editingId)) {
+    if (editingId && getPt(editingId)) {
         store.update(editingId, { ...fields, updatedAt: Date.now() });
         toast('Informations mises à jour');
     } else {
@@ -1398,17 +1555,20 @@ function buildDetailStatic() {
         const host = $(`[data-chips="${k}"]`);
         host.innerHTML = list.map(c => `<button type="button" class="chip" data-chip="${esc(k)}" data-val="${esc(c)}">${esc(c)}</button>`).join('');
     }
+    $('#ald-list').innerHTML = ALDRETE.map(x => `<div class="ald-item"><div class="ald-name" id="ald-n-${x.k}">${esc(x.label)}</div><div class="ald-opts" role="radiogroup" aria-labelledby="ald-n-${x.k}">${x.o.map((txt, v) => `<input type="radio" name="ald-${x.k}" id="ald-${x.k}-${v}" value="${v}"><label for="ald-${x.k}-${v}" class="v${v}"><b>${v}</b>${esc(txt)}</label>`).join('')}</div></div>`).join('');
+    $('#ald-extra').insertAdjacentHTML('beforeend', ALD_EXTRA.map(x => `<button type="button" class="ald-check" data-ald-x="${x.k}" aria-pressed="false"><span class="chk"><i class="fas fa-check"></i></span>${esc(x.label)}</button>`).join(''));
     $('#avoir-cats').innerHTML = CATS.map((c, i) => `<input type="radio" name="cat" id="cat-${c.k}" value="${c.k}" ${i === 0 ? 'checked' : ''}><label for="cat-${c.k}" class="cat-${c.k}"><i class="fas ${c.icon}"></i>${c.label}</label>`).join('');
 }
 buildDetailStatic();
 
 function openDetail(id) {
-    if (!patients.has(id)) return;
+    if (!getPt(id)) return;
     flushSaves();
     detailId = id;
     $('#avoir-form').reset();
     $('#tasks-form').reset();
-    ['transmission', 'surveillance', 'service'].forEach(f => { const el = $(`[data-field="${f}"]`); el.value = patients.get(id)[f] || ''; });
+    ['transmission', 'surveillance', 'service'].forEach(f => { const el = $(`[data-field="${f}"]`); el.value = getPt(id)[f] || ''; });
+    clearTimeout(durPtTimer); durPtTimer = null;
     $$('.save-dot').forEach(d => d.classList.remove('show'));
     renderDetail();
     openDlg(dlgPt);
@@ -1417,27 +1577,28 @@ function openDetail(id) {
 dlgPt.addEventListener('close', () => { flushSaves(); detailId = null; });
 
 function renderDetail() {
-    const p = patients.get(detailId);
-    if (!p) { closeDlg(dlgPt); toast('Ce patient a été sorti (sur un autre appareil ?)', { type: 'warn', icon: 'fa-circle-info' }); return; }
+    const p = getPt(detailId);
+    if (!p) { closeDlg(dlgPt); toast('Cette fiche a été supprimée (sur un autre appareil ?)', { type: 'warn', icon: 'fa-circle-info' }); return; }
     const now = Date.now();
     const t = timing(p, now);
+    dlgPt.classList.toggle('is-archived', !!p.archived);
+    $('#pt-arch-txt').textContent = p.archived ? `Patient sorti à ${fmtTime(p.dischargedAt)} : fiche archivée dans « Anciens patients »` : '';
+    $('#pt-elapsed-lbl').textContent = p.archived ? 'passées en salle de réveil' : 'en salle de réveil';
     $('#pt-title').textContent = fullName(p);
     $('#pt-sub').textContent = [p.age != null && p.age !== '' ? p.age + ' ans' : '', p.box ? 'Box ' + p.box : '', p.intervention || 'Intervention non renseignée'].filter(Boolean).join(' · ');
     const timer = $('#pt-timer');
     timer.className = 'blk timer st-' + t.st;
     $('#pt-elapsed').textContent = fmtDur(t.el);
     $('#pt-bar').style.width = t.pct + '%';
-    $('#pt-timer-info').innerHTML = t.st === 'surv'
+    renderInto($('#pt-timer-info'), p.archived
+        ? `Arrivé à ${fmtTime(p.arrivalAt)}, sorti à <b>${fmtTime(p.dischargedAt)}</b> (surveillance minimale prévue : ${fmtDur(t.min)})`
+        : t.st === 'surv'
         ? `Surveillance minimale de <b>${fmtDur(t.min)}</b> : atteinte à <b>${fmtTime(t.reachAt)}</b> (dans ${fmtDur(t.reachAt - now)})`
-        : `Surveillance minimale de ${fmtDur(t.min)} <b>atteinte depuis ${fmtDur(now - t.reachAt)}</b> (${fmtTime(t.reachAt)})`;
+        : `Surveillance minimale de ${fmtDur(t.min)} <b>atteinte depuis ${fmtDur((p.archived ? p.dischargedAt : now) - t.reachAt)}</b> (${fmtTime(t.reachAt)})`);
     const arr = $('#pt-arr');
     if (document.activeElement !== arr) arr.value = fmtTime(p.arrivalAt);
-    const seg = $('#pt-min-seg');
-    if (seg.dataset.cur !== String(p.minSurv)) {
-        minSeg(seg, 'pmin', p.minSurv);
-        if (!MIN_OPTIONS.includes(p.minSurv)) seg.insertAdjacentHTML('beforeend', `<input type="radio" name="pmin" id="pmin-c" value="${p.minSurv}" checked><label for="pmin-c">${fmtDur(p.minSurv * MIN)}</label>`);
-        seg.dataset.cur = String(p.minSurv);
-    }
+    if (!durPtTimer && !durPt.busy()) durPt.set(p.minSurv || DUR_DEFAULT);
+    renderAldrete(p);
     $('#pt-ready').checked = !!p.ready;
     $('#pt-ready-sub').textContent = p.ready && p.readyAt ? `Prêt depuis ${fmtTime(p.readyAt)} (${fmtDur(now - p.readyAt)})` : 'Sortie validée, peut remonter dans les étages';
     for (const f of ['transmission', 'surveillance', 'service']) {
@@ -1448,15 +1609,35 @@ function renderDetail() {
     const av = entriesOf(p.avoir);
     av.sort((a, b) => (a[1].done - b[1].done));
     $('#avoir-cnt').textContent = av.length ? `${av.filter(([, a]) => !a.done).length} en attente` : '';
-    $('#avoir-list').innerHTML = av.map(([k, a]) => {
+    renderInto($('#avoir-list'), av.map(([k, a]) => {
         const c = catOf(a.cat);
         const late = !a.done && a.due && a.due <= now;
-        return `<li class="chk-item ${a.done ? 'done' : ''}"><button type="button" class="chk" data-act="toggle-avoir" data-id="${esc(detailId)}" data-k="${esc(k)}" aria-label="${a.done ? 'Marquer non vu' : 'Marquer comme vu'}"><i class="fas fa-check"></i></button><span class="cat cat-${c.k}"><i class="fas ${c.icon}"></i>${c.label}</span><span class="txt">${esc(a.text || '')}</span>${a.due ? `<span class="due ${late ? 'late' : ''}">${late ? 'dispo ' : 'vers '}${fmtTime(a.due)}</span>` : ''}<button type="button" class="del" data-act="del-avoir" data-id="${esc(detailId)}" data-k="${esc(k)}" aria-label="Supprimer"><i class="fas fa-trash-can"></i></button></li>`;
-    }).join('');
+        return `<li class="chk-item ${a.done ? 'done' : ''}" data-key="${esc(k)}"><button type="button" class="chk" data-act="toggle-avoir" data-id="${esc(detailId)}" data-k="${esc(k)}" aria-label="${a.done ? 'Marquer non vu' : 'Marquer comme vu'}"><i class="fas fa-check"></i></button><span class="cat cat-${c.k}"><i class="fas ${c.icon}"></i>${c.label}</span><span class="txt">${esc(a.text || '')}</span>${a.due ? `<span class="due ${late ? 'late' : ''}">${late ? 'dispo ' : 'vers '}${fmtTime(a.due)}</span>` : ''}<button type="button" class="del" data-act="del-avoir" data-id="${esc(detailId)}" data-k="${esc(k)}" aria-label="Supprimer"><i class="fas fa-trash-can"></i></button></li>`;
+    }).join(''));
     /* Tâches */
     const tk = orderTasks(p.tasks).list;
     $('#tasks-cnt').textContent = tk.length ? `${tk.filter(([, x]) => x.done).length}/${tk.length} faites` : '';
-    $('#tasks-list').innerHTML = tk.map(([k, x]) => `<li class="chk-item ${x.done ? 'done' : ''}"><button type="button" class="chk" data-act="toggle-task" data-id="${esc(detailId)}" data-k="${esc(k)}" aria-label="${x.done ? 'Marquer à faire' : 'Marquer comme fait'}"><i class="fas fa-check"></i></button><span class="txt">${esc(x.text)}</span><button type="button" class="del" data-act="del-task" data-id="${esc(detailId)}" data-k="${esc(k)}" aria-label="Supprimer"><i class="fas fa-trash-can"></i></button></li>`).join('');
+    renderInto($('#tasks-list'), tk.map(([k, x]) => `<li class="chk-item ${x.done ? 'done' : ''}" data-key="${esc(k)}"><button type="button" class="chk" data-act="toggle-task" data-id="${esc(detailId)}" data-k="${esc(k)}" aria-label="${x.done ? 'Marquer à faire' : 'Marquer comme fait'}"><i class="fas fa-check"></i></button><span class="txt">${esc(x.text)}</span><button type="button" class="del" data-act="del-task" data-id="${esc(detailId)}" data-k="${esc(k)}" aria-label="Supprimer"><i class="fas fa-trash-can"></i></button></li>`).join(''));
+}
+
+/* Score d'Aldrete dans la fiche */
+function renderAldrete(p) {
+    const a = p.aldrete || {};
+    const r = aldreteOf(p);
+    for (const x of ALDRETE) for (const i of $$(`input[name="ald-${x.k}"]`)) i.checked = a[x.k] === +i.value;
+    for (const b of $$('[data-ald-x]')) { const on = !!a['x_' + b.dataset.aldX]; b.querySelector('.chk').classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
+    const score = $('#ald-score');
+    score.textContent = r.started ? (r.complete ? r.score + '/10' : r.n + '/5 critères') : '—/10';
+    score.className = 'ald-score ' + (r.ok ? 'v-ok' : (r.complete ? 'v-bad' : ''));
+    const v = $('#ald-verdict');
+    v.className = 'ald-verdict ' + (r.ok ? 'v-ok' : (r.complete ? 'v-bad' : ''));
+    let html;
+    if (!r.started) html = `<i class="fas fa-circle-info"></i><span>Cotez les 5 critères : sortie de SSPI possible si le score est ≥ ${ALD_MIN_OK}/10.</span>`;
+    else if (!r.complete) html = `<i class="fas fa-hourglass-half"></i><span>${r.n}/5 critères cotés (score partiel ${r.score}).</span>`;
+    else if (r.ok) html = `<i class="fas fa-circle-check"></i><span>Score ${r.score}/10 : critères de sortie réunis${r.extras < ALD_EXTRA.length ? ' (vérifiez les critères complémentaires)' : '.'}</span>${!p.ready && !p.archived ? '<button type="button" class="btn btn-primary btn-sm" data-act="ald-ready"><i class="fas fa-door-open"></i> Prêt à remonter</button>' : ''}`;
+    else html = `<i class="fas fa-triangle-exclamation"></i><span>Score ${r.score}/10 : sortie non autorisée (≥ ${ALD_MIN_OK} requis). Réévaluez plus tard.</span>`;
+    renderInto(v, html);
+    $('#ald-at').textContent = r.at ? 'Évalué à ' + fmtTime(r.at) : '';
 }
 
 /* Enregistrement automatique des zones de texte (0,5 s après la dernière frappe) */
@@ -1472,8 +1653,8 @@ function commitSave(field) {
     if (!s) return;
     clearTimeout(s.t);
     saveTimers.delete(field);
-    if (!patients.has(s.id)) return;
-    if ((patients.get(s.id)[field] || '') === s.el.value) return;
+    if (!getPt(s.id)) return;
+    if ((getPt(s.id)[field] || '') === s.el.value) return;
     store.update(s.id, { [field]: s.el.value, updatedAt: Date.now() });
     const dot = $(`[data-dot="${field}"]`);
     if (dot && s.id === detailId) { dot.classList.add('show'); clearTimeout(dot._t); dot._t = setTimeout(() => dot.classList.remove('show'), 1600); }
@@ -1501,16 +1682,38 @@ dlgPt.addEventListener('click', e => {
         return;
     }
     const j = e.target.closest('[data-jump]');
-    if (j) { $('#' + j.dataset.jump).scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+    if (j) {
+        /* scrollIntoView faisait aussi défiler la fenêtre elle-même : l'en-tête (titre, croix) sortait de l'écran */
+        const body = dlgPt.querySelector('.dlg-body'), target = $('#' + j.dataset.jump), bar = j.parentElement;
+        const top = body.scrollTop + target.getBoundingClientRect().top - body.getBoundingClientRect().top - bar.offsetHeight - 10;
+        body.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+    }
 });
+/* Une fenêtre ne défile jamais en bloc : seul son contenu défile, l'en-tête reste en place */
+$$('dialog.dlg').forEach(d => d.addEventListener('scroll', () => { if (d.scrollTop) d.scrollTop = 0; }));
 
 $('#pt-arr').addEventListener('change', e => {
     const t = timeToMs(e.target.value, 'past');
     if (t && detailId) { store.update(detailId, { arrivalAt: t, updatedAt: Date.now() }); toast('Heure d\'arrivée modifiée', { icon: 'fa-clock' }); }
 });
-$('#pt-min-seg').addEventListener('change', e => {
-    const v = parseInt(e.target.value, 10);
-    if (v && detailId) { store.update(detailId, { minSurv: v, updatedAt: Date.now() }); try { localStorage.setItem('biboux_minsurv', String(v)); } catch (x) {} }
+let durPtTimer = null;
+const durPt = makeDur($('#pt-dur'), v => {
+    const id = detailId;
+    if (!id) return;
+    clearTimeout(durPtTimer);
+    durPtTimer = setTimeout(() => { durPtTimer = null; if (getPt(id)) store.update(id, { minSurv: v, updatedAt: Date.now() }); }, 450);
+});
+/* Aldrete : chaque cotation est enregistrée et synchronisée tout de suite */
+$('#ald-list').addEventListener('change', e => {
+    const i = e.target.closest('input[name^="ald-"]');
+    if (!i || !detailId) return;
+    store.update(detailId, { ['aldrete.' + i.name.slice(4)]: +i.value, 'aldrete.at': Date.now(), updatedAt: Date.now() });
+});
+$('#ald-extra').addEventListener('click', e => {
+    const b = e.target.closest('[data-ald-x]');
+    if (!b || !detailId) return;
+    const p = getPt(detailId), k = 'x_' + b.dataset.aldX;
+    store.update(detailId, { ['aldrete.' + k]: !(p.aldrete && p.aldrete[k]), 'aldrete.at': Date.now(), updatedAt: Date.now() });
 });
 $('#pt-ready').addEventListener('change', e => {
     if (!detailId) return;
@@ -1547,16 +1750,36 @@ $('#tasks-form').addEventListener('submit', e => {
     e.target.text.focus();
 });
 
-/* ─────────────── Sortie du patient (avec annulation) ─────────────── */
-async function discharge(id) {
+/* ─────────────── Sortie du patient → « Anciens patients » ─────────────── */
+function discharge(id) {
     const p = patients.get(id);
     if (!p) return;
-    const ok = await confirmDlg({ title: `Sortie de ${fullName(p)} ?`, text: 'La fiche (transmissions, résultats à voir et tâches) sera supprimée de BibouX.', ok: 'Sortie' });
-    if (!ok) return;
     if (detailId === id) { flushSaves(); closeDlg(dlgPt); }
-    const snapshot = structuredClone(patients.get(id) || p);
+    store.update(id, { archived: true, dischargedAt: Date.now(), updatedAt: Date.now() });
+    toast(`${fullName(p)} est sorti · dans Anciens patients`, { icon: 'fa-box-archive', duration: 6000, action: { label: 'Annuler', fn: () => { store.update(id, { archived: false, dischargedAt: null, updatedAt: Date.now() }); toast('Sortie annulée', { icon: 'fa-rotate-left' }); } } });
+}
+function restore(id) {
+    const p = archived.get(id);
+    if (!p) return;
+    store.update(id, { archived: false, dischargedAt: null, updatedAt: Date.now() });
+    toast(`${fullName(p)} est de retour en salle de réveil`, { icon: 'fa-rotate-left' });
+}
+async function purge(id) {
+    const p = archived.get(id);
+    if (!p) return;
+    const ok = await confirmDlg({ title: `Supprimer ${fullName(p)} ?`, text: 'La fiche (transmissions, résultats, tâches, Aldrete) sera effacée définitivement de tous vos appareils.', ok: 'Supprimer', icon: 'fa-trash-can' });
+    if (!ok) return;
+    if (detailId === id) closeDlg(dlgPt);
     store.remove(id);
-    toast(`${fullName(p)} est sorti`, { icon: 'fa-right-from-bracket', duration: 8000, action: { label: 'Annuler', fn: () => { store.set(id, snapshot); toast('Sortie annulée', { icon: 'fa-rotate-left' }); } } });
+    toast('Fiche supprimée définitivement', { icon: 'fa-trash-can' });
+}
+async function purgeAll() {
+    const n = archived.size;
+    if (!n) return;
+    const ok = await confirmDlg({ title: `Supprimer les ${n} anciens patients ?`, text: 'Toutes les fiches archivées seront effacées définitivement de tous vos appareils. Les patients encore en salle de réveil ne sont pas touchés.', ok: 'Tout supprimer', icon: 'fa-trash-can' });
+    if (!ok) return;
+    for (const id of [...archived.keys()]) store.remove(id);
+    toast(`${n} fiches supprimées`, { icon: 'fa-trash-can' });
 }
 
 /* ─────────────── Actions (délégation) ─────────────── */
@@ -1564,12 +1787,19 @@ document.addEventListener('click', e => {
     const a = e.target.closest('[data-act]');
     if (a) {
         const { act, id, k } = a.dataset;
-        const p = id === GEN_ID ? general : (id ? patients.get(id) : null);
+        const p = id === GEN_ID ? general : (id ? getPt(id) : null);
         switch (act) {
             case 'new': openForm(); return;
             case 'edit': if (detailId) openForm(detailId); return;
             case 'discharge-open': if (detailId) discharge(detailId); return;
             case 'discharge': discharge(id); return;
+            case 'restore': restore(id); return;
+            case 'restore-open': if (detailId) { const i = detailId; restore(i); } return;
+            case 'purge': purge(id); return;
+            case 'purge-open': if (detailId) purge(detailId); return;
+            case 'purge-all': purgeAll(); return;
+            case 'ald-ready': if (detailId) { store.update(detailId, { ready: true, readyAt: Date.now(), updatedAt: Date.now() }); toast('Patient prêt à remonter', { icon: 'fa-door-open' }); } return;
+            case 'ald-reset': if (detailId && getPt(detailId)?.aldrete) store.update(detailId, { aldrete: DEL, updatedAt: Date.now() }); return;
             case 'mark-ready': if (p) { store.update(id, { ready: true, readyAt: Date.now(), updatedAt: Date.now() }); toast('Patient prêt à remonter', { icon: 'fa-door-open' }); } return;
             case 'toggle-avoir': if (p?.avoir?.[k]) store.update(id, { [`avoir.${k}.done`]: !p.avoir[k].done, updatedAt: Date.now() }); return;
             case 'del-avoir': if (p?.avoir?.[k]) store.update(id, { [`avoir.${k}`]: DEL, updatedAt: Date.now() }); return;
@@ -1625,7 +1855,10 @@ function startApp(st) {
     store.subscribe(map => {
         general = map.get(GEN_ID) || null;
         map.delete(GEN_ID);
-        patients = map;
+        const act = new Map(), arc = new Map();
+        for (const [id, p] of map) (p.archived ? arc : act).set(id, p);
+        patients = act;
+        archived = arc;
         renderAll();
         if (first) {
             first = false;
