@@ -164,6 +164,11 @@ html[data-theme="dark"]::-webkit-scrollbar-thumb { background: linear-gradient(1
 @keyframes itemIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 /* seuls les éléments NOUVEAUX s’animent (les rafraîchissements ne rejouent rien) ; « backwards » laisse le survol libre */
 .anim-in { animation: itemIn .25s ease backwards; }
+.leaving-out { animation: itemOut .3s cubic-bezier(.4, 0, .2, 1) forwards; overflow: hidden; pointer-events: none; }
+@keyframes itemOut {
+    0% { opacity: 1; max-height: var(--h); transform: none; }
+    100% { opacity: 0; max-height: 0; transform: scale(.96); padding-top: 0; padding-bottom: 0; margin-top: 0; margin-bottom: 0; border-width: 0; }
+}
 
 /* ═══════════════ LOADER / PORTE D'ACCÈS ═══════════════ */
 /* Porte d'accès (compte non admin, erreur de chargement) */
@@ -581,6 +586,53 @@ textarea.inp { resize: vertical; line-height: 1.5; min-height: 6.5rem; }
 /* « À voir » : délai avant que le résultat soit disponible */
 .due-row { display: flex; align-items: center; gap: .55rem; flex-wrap: wrap; }
 
+/* Raccourcis des onglets dans l'en-tête (comme TypixClin) : apparaissent quand la barre des onglets passe sous l'en-tête */
+#tpx-hnav { position: absolute; left: var(--hn-cx, 50%); top: 50%; z-index: 2; display: none; align-items: center; gap: 4px; box-sizing: border-box; width: var(--hn-w, 220px); height: 46px; padding: 4px; border-radius: 999px; background: var(--white); border: 1px solid var(--gray-200); box-shadow: 0 4px 14px rgba(15, 23, 42, .08); transform: translate(-50%, -50%); opacity: 1; transition: opacity .28s ease; }
+#tpx-hnav.is-on { display: flex; }
+#tpx-hnav.is-out { opacity: 0; }
+#tpx-hnav.no-tr, #tpx-hnav.no-tr * { transition: none !important; }
+.tpx-hn-btn { position: relative; z-index: 1; flex: 1 1 0; min-width: 0; height: 100%; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; color: var(--gray-500); font-size: 1.05rem; transition: background .2s ease, color .2s ease, transform .3s cubic-bezier(.22, 1, .36, 1), opacity .3s ease; transition-delay: 0s, 0s, calc(var(--hn-i, 0) * 35ms), calc(var(--hn-i, 0) * 35ms); }
+#tpx-hnav.is-out .tpx-hn-btn { opacity: 0; transform: scale(.8); }
+.tpx-hn-btn:hover { background: var(--gray-100); color: var(--primary); }
+.tpx-hn-btn:active { transform: scale(.92); }
+.tpx-hn-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.tpx-hn-btn.is-active, .tpx-hn-btn.is-active:hover { background: transparent; color: #fff; }
+.tpx-hn-pill { position: absolute; left: 0; top: 4px; bottom: 4px; width: 0; border-radius: 999px; pointer-events: none; z-index: 0; opacity: 0; background: linear-gradient(135deg, var(--primary), var(--primary-dark, #2563eb)); box-shadow: 0 2px 8px rgba(59, 130, 246, .35); transition: transform .26s cubic-bezier(.22, 1, .36, 1), width .26s cubic-bezier(.22, 1, .36, 1), opacity .2s ease; }
+.tpx-hn-pill.is-on { opacity: 1; } #tpx-hnav.is-out .tpx-hn-pill { opacity: 0; } .tpx-hn-pill.no-tr { transition: none !important; }
+.tpx-hn-cnt { position: absolute; top: -4px; right: -3px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 999px; background: #ef4444; color: #fff; font-size: .6rem; font-weight: 800; line-height: 16px; text-align: center; }
+[data-theme="dark"] #tpx-hnav { background: #1e293b; border-color: #334155; box-shadow: 0 4px 14px rgba(0, 0, 0, .35); }
+[data-theme="dark"] .tpx-hn-btn { color: #94a3b8; } [data-theme="dark"] .tpx-hn-btn:hover { background: #273449; color: #93c5fd; } [data-theme="dark"] .tpx-hn-btn.is-active { color: #fff; }
+@media (max-width: 767px) { #tpx-hnav { display: none !important; } }
+@media (prefers-reduced-motion: reduce) { #tpx-hnav, #tpx-hnav * { transition: opacity .2s ease !important; } }
+
+/* Bascule Liste / Plan de salle */
+.view-bar { display: flex; justify-content: space-between; align-items: center; gap: .75rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.room-btn { border-radius: 999px; }
+.view-seg { position: relative; display: inline-flex; padding: 4px; border-radius: 999px; background: var(--white); border: 1px solid var(--gray-200); box-shadow: var(--shadow-sm); }
+.view-pill { position: absolute; top: 4px; bottom: 4px; left: 0; border-radius: 999px; background: var(--primary-gradient); box-shadow: 0 2px 8px rgba(59, 130, 246, .35); transition: transform .3s cubic-bezier(.4, 0, .2, 1), width .3s cubic-bezier(.4, 0, .2, 1); }
+.view-btn { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: .45rem; padding: .5rem 1rem; border-radius: 999px; font-size: .88rem; font-weight: 600; color: var(--gray-600); transition: color .25s ease; -webkit-tap-highlight-color: transparent; }
+.view-btn.on { color: #fff; }
+.view-btn:not(.on):hover { color: var(--primary); }
+html.fs-plan .view-bar { display: none; }
+#view-plan.page-entering, #view-list.page-entering { animation: pageSlideIn 300ms cubic-bezier(0.4, 0, 0.2, 1); }
+@media (max-width: 768px) { .view-bar { margin-bottom: .75rem; } .view-seg { width: 100%; order: 1; } .room-btn { order: 2; width: 100%; justify-content: center; } .view-btn { flex: 1; justify-content: center; } }
+
+/* Glisser-déposer sur le plan (comme TypixClin : poignée, copie opaque qui suit le doigt / la souris) */
+.pb-grip { position: absolute; right: .3rem; top: 50%; transform: translateY(-50%); display: flex; align-items: center; justify-content: center; width: 30px; height: 40px; border-radius: 8px; color: var(--gray-300); font-size: 1.05rem; cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; opacity: 0; transition: opacity .15s ease, color .15s ease, background .15s ease; z-index: 2; }
+.plan-box:hover .pb-grip, .row:hover .pb-grip { opacity: 1; }
+.pb-grip:hover { color: var(--primary); background: var(--gray-100); }
+@media (hover: none) { .pb-grip { opacity: 1; } }
+.row .pb-grip { position: static; transform: none; flex: none; }
+.plan-box.dragging, .row.dragging { opacity: .3; border-style: dashed; box-shadow: none; }
+.pb-ghost { position: fixed !important; z-index: 9999; pointer-events: none; margin: 0 !important; box-shadow: 0 12px 32px rgba(59, 130, 246, .45) !important; outline: 3px solid #3b82f6; transform: scale(1.03) rotate(1deg); transition: none; background: var(--white); opacity: 1; list-style: none; }
+.pb-ghost.landing { transition: left .2s cubic-bezier(.4, 0, .2, 1), top .2s cubic-bezier(.4, 0, .2, 1), width .2s ease, height .2s ease, transform .2s ease, opacity .2s ease; transform: none; opacity: .0; }
+.plan-box.drop-over { outline: 3px solid var(--primary); outline-offset: 2px; transform: scale(1.02); background: color-mix(in srgb, var(--primary) 7%, var(--white)); }
+.plan-box.drop-over.free { border-color: var(--primary); color: var(--primary); }
+.plan-box.drop-over:not(.free)::after { content: 'Échanger'; position: absolute; right: .5rem; bottom: .4rem; font-size: .68rem; font-weight: 800; color: var(--primary); background: var(--white); padding: .1rem .4rem; border-radius: 6px; box-shadow: var(--shadow-sm); }
+.plan-box.just-moved { animation: justMoved .6s ease; }
+@keyframes justMoved { 0% { box-shadow: 0 0 0 0 rgba(59, 130, 246, .55); } 100% { box-shadow: 0 0 0 14px rgba(59, 130, 246, 0); } }
+html.dnd-on, html.dnd-on * { cursor: grabbing !important; -webkit-user-select: none !important; user-select: none !important; }
+
 /* Choix du box (formulaire) : 1 à 12 + déchocages, box occupés signalés */
 .box-pick { display: grid; grid-template-columns: repeat(7, 1fr); gap: .4rem; }
 .box-pick input { position: absolute; opacity: 0; pointer-events: none; }
@@ -588,7 +640,8 @@ textarea.inp { resize: vertical; line-height: 1.5; min-height: 6.5rem; }
 .box-pick label.wide { grid-column: span 2; font-size: .85rem; }
 .box-pick label.none { grid-column: span 2; font-family: var(--font-body); font-size: .8rem; font-weight: 600; color: var(--gray-500); }
 .box-pick label small { font-family: var(--font-body); font-size: .6rem; font-weight: 600; color: var(--gray-400); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.box-pick label.busy { background: repeating-linear-gradient(135deg, var(--gray-100) 0 6px, var(--gray-50) 6px 12px); color: var(--gray-400); }
+.box-pick label.busy { background: repeating-linear-gradient(135deg, var(--gray-100) 0 6px, var(--gray-50) 6px 12px); color: var(--gray-400); cursor: not-allowed; }
+.box-pick input:disabled + label:hover { border-color: var(--gray-200); color: var(--gray-400); }
 .box-pick label:hover { border-color: var(--primary-light); color: var(--primary); }
 .box-pick input:checked + label { background: var(--primary-gradient); border-color: transparent; color: #fff; box-shadow: 0 3px 10px rgba(59, 130, 246, .3); }
 .box-pick input:checked + label small { color: rgba(255, 255, 255, .85); }
@@ -648,9 +701,24 @@ html.fs-plan .pb-name { font-size: clamp(1.1rem, 1.6vw, 1.6rem); } html.fs-plan 
     .pb-name { font-size: 1rem; } .pb-time b { font-size: 1.15rem; } .pb-meta { display: none; }
 }
 
+/* Transmission de toute la salle : aperçu façon feuille, copiable dans Word, imprimable */
+#dlg-room { width: min(980px, calc(100% - 2rem)); }
+.room-body { background: var(--gray-100); }
+.room-doc { max-width: 820px; margin: 0 auto; background: #fff; color: #111827; border-radius: 10px; box-shadow: var(--shadow-md); padding: 1.6rem 1.8rem; }
+#print-root { display: none; }
+@media (max-width: 768px) { #dlg-tx, #dlg-room { width: 100%; } .room-doc { padding: 1rem; border-radius: 8px; } }
+@media print {
+    @page { margin: 12mm; }
+    html, body { background: #fff !important; overflow: visible !important; }
+    body > *:not(#print-root) { display: none !important; }
+    #print-root { display: block !important; }
+}
+
 /* Transmission de sortie */
 .tx-btn { width: 100%; justify-content: center; margin-top: .6rem; }
-.tx-text { min-height: 52vh; font-size: .9rem; line-height: 1.5; resize: vertical; }
+#dlg-tx { width: min(900px, calc(100% - 2rem)); }
+#dlg-tx .dlg-body { display: flex; flex-direction: column; }
+#tx-text { flex: 1; min-height: 50vh; font-size: .98rem; line-height: 1.6; resize: none; }
 .gen-add { flex-wrap: wrap; }
 .gen-add .gen-rem { flex: 1 1 100%; }
 .due-row .lbl i { color: var(--warning); margin-right: .15rem; }
@@ -681,8 +749,8 @@ html.fs-plan .pb-name { font-size: clamp(1.1rem, 1.6vw, 1.6rem); } html.fs-plan 
 .annu-lbl small { display: block; font-size: .72rem; color: var(--gray-400); }
 .annu-nums { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .3rem; max-width: 60%; }
 .num { display: inline-flex; align-items: center; gap: .3rem; padding: .3rem .6rem; border-radius: 8px; font-family: var(--font-display); font-weight: 700; font-size: .92rem; font-variant-numeric: tabular-nums; color: var(--primary-dark); background: color-mix(in srgb, var(--primary) 9%, transparent); border: 1px solid color-mix(in srgb, var(--primary) 18%, transparent); white-space: nowrap; text-decoration: none; transition: background .15s ease, transform .12s ease; }
-.num:hover { background: color-mix(in srgb, var(--primary) 16%, transparent); }
-.num:active { transform: scale(.95); }
+a.num:hover { background: color-mix(in srgb, var(--success) 18%, transparent); }
+a.num:active { transform: scale(.95); }
 .num i { font-size: .72rem; }
 .num.ext { color: #047857; background: color-mix(in srgb, var(--success) 10%, transparent); border-color: color-mix(in srgb, var(--success) 25%, transparent); }
 .num.mail { font-family: var(--font-body); font-weight: 600; font-size: .78rem; white-space: normal; overflow-wrap: anywhere; }
@@ -706,6 +774,7 @@ mark.hl { background: color-mix(in srgb, var(--warning) 35%, transparent); color
 /* Prescriptions */
 .presc-line { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 4.2rem 46px; gap: .5rem; align-items: stretch; }
 .chk-item .presc-name { font-weight: 700; }
+.presc-ico { width: 28px; height: 28px; flex: none; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: .78rem; color: #0284c7; background: color-mix(in srgb, #0ea5e9 13%, transparent); }
 .chk-item .presc-dose { color: var(--gray-500); font-weight: 500; }
 .chk-item .given { font-size: .74rem; font-weight: 600; color: var(--success); white-space: nowrap; }
 @media (max-width: 768px) { .presc-line { grid-template-columns: minmax(0, 1fr) 4.2rem 46px; } .presc-line [name="name"] { grid-column: 1 / -1; } }
@@ -921,17 +990,30 @@ mark.hl { background: color-mix(in srgb, var(--warning) 35%, transparent); color
         <button class="app-nav-btn active" type="button" data-page="patients"><i class="fas fa-users"></i><span>Patients</span><span class="nav-badge soft" data-badge="patients" hidden></span></button>
         <button class="app-nav-btn" type="button" data-page="alerts"><i class="fas fa-bell"></i><span>Alertes</span><span class="nav-badge" data-badge="alerts" hidden></span></button>
         <button class="app-nav-btn" type="button" data-page="todo"><i class="fas fa-list-check"></i><span>Tâches</span><span class="nav-badge soft" data-badge="todo" hidden></span></button>
-        <button class="app-nav-btn" type="button" data-page="plan"><i class="fas fa-map"></i><span>Plan de salle</span></button>
         <button class="app-nav-btn" type="button" data-page="archive"><i class="fas fa-box-archive"></i><span>Anciens patients</span></button>
     </nav>
 
     <section class="app-page active" id="page-patients" aria-label="Patients">
-        <div class="pt-grid" id="pt-grid"></div>
+        <div class="view-bar">
+            <button type="button" class="btn btn-ghost room-btn" data-act="room-tx"><i class="fas fa-file-lines"></i><span>Transmission de la salle</span></button>
+            <div class="view-seg" role="tablist" aria-label="Affichage des patients">
+                <span class="view-pill" id="view-pill"></span>
+                <button type="button" role="tab" class="view-btn on" data-view="list" aria-selected="true"><i class="fas fa-table-cells-large"></i>Liste</button>
+                <button type="button" role="tab" class="view-btn" data-view="plan" aria-selected="false"><i class="fas fa-map"></i>Plan de salle</button>
+            </div>
+        </div>
+        <div id="view-plan" hidden>
+            <div class="plan" id="plan"></div>
+            <div id="plan-nobox"></div>
+        </div>
+        <div id="view-list">
+        <div class="pt-grid" id="pt-grid" data-anim-out></div>
         <div class="legend">
             <span style="--c: var(--st-surv)"><i class="fas fa-stopwatch"></i>En surveillance</span>
             <span style="--c: var(--st-ok)"><i class="fas fa-circle-check"></i>Durée min. atteinte</span>
             <span style="--c: var(--st-long)"><i class="fas fa-hourglass-end"></i>Dépassée de plus d'1 h</span>
             <span style="--c: var(--st-ready)"><i class="fas fa-door-open"></i>Prêt à remonter (signé)</span>
+        </div>
         </div>
     </section>
 
@@ -947,22 +1029,18 @@ mark.hl { background: color-mix(in srgb, var(--warning) 35%, transparent); color
                 <button type="submit" class="btn-add" aria-label="Ajouter la tâche générale"><i class="fas fa-plus"></i></button>
                 <div class="due-row gen-rem"><span class="lbl" id="lbl-grem"><i class="fas fa-bell"></i> Rappel</span><div class="seg mini" role="radiogroup" aria-labelledby="lbl-grem" data-rem="grem"></div></div>
             </form>
-            <ul class="row-list" id="gen-list"></ul>
+            <ul class="row-list" id="gen-list" data-anim-out></ul>
             <div class="gen-foot" id="gen-foot" hidden><button type="button" class="btn btn-ghost btn-sm" data-act="clear-done-general"><i class="fas fa-broom"></i> Effacer les tâches faites (<span id="gen-clear-n">0</span>)</button></div>
         </div>
-        <div id="todo-wrap"></div>
+        <div id="todo-wrap" data-anim-out></div>
     </section>
 
-    <section class="app-page" id="page-plan" aria-label="Plan de salle">
-        <div class="plan" id="plan"></div>
-        <div id="plan-nobox"></div>
-    </section>
 
     <section class="app-page" id="page-archive" aria-label="Anciens patients">
         <div class="arc-head">
             <button type="button" class="btn btn-ghost btn-sm" data-act="purge-all" id="arc-purge-all" hidden><i class="fas fa-trash-can"></i> Tout supprimer</button>
         </div>
-        <div id="archive-wrap"></div>
+        <div id="archive-wrap" data-anim-out></div>
     </section>
 </main>
 
@@ -971,7 +1049,6 @@ mark.hl { background: color-mix(in srgb, var(--warning) 35%, transparent); color
     <button class="bnav-btn active" type="button" data-page="patients"><i class="fas fa-users"></i><span>Patients</span><span class="nav-badge soft" data-badge="patients" hidden></span></button>
     <button class="bnav-btn" type="button" data-page="alerts"><i class="fas fa-bell"></i><span>Alertes</span><span class="nav-badge" data-badge="alerts" hidden></span></button>
     <button class="bnav-btn" type="button" data-page="todo"><i class="fas fa-list-check"></i><span>Tâches</span><span class="nav-badge soft" data-badge="todo" hidden></span></button>
-    <button class="bnav-btn" type="button" data-page="plan"><i class="fas fa-map"></i><span>Plan</span></button>
     <button class="bnav-btn" type="button" data-page="archive"><i class="fas fa-box-archive"></i><span>Anciens</span></button>
 </nav>
 <button class="fab" id="fab" type="button" data-act="new" aria-label="Ajouter un patient" hidden><i class="fas fa-plus"></i></button>
@@ -1081,9 +1158,9 @@ mark.hl { background: color-mix(in srgb, var(--warning) 35%, transparent); color
                 </div>
 
                 <div class="blk" id="blk-trans" style="--c: var(--primary)">
-                    <div class="blk-title"><span class="ico"><i class="fas fa-comments"></i></span>Transmission orale<span class="save-dot" data-dot="transmission"><i class="fas fa-check"></i> enregistré</span></div>
+                    <div class="blk-title"><span class="ico"><i class="fas fa-comments"></i></span>Transmission<span class="save-dot" data-dot="transmission"><i class="fas fa-check"></i> enregistré</span></div>
                     <div class="chips" data-chips="transmission"></div>
-                    <textarea class="inp grow" id="pt-transmission" data-field="transmission" placeholder="Déroulé de l'anesthésie et de la chirurgie : type d'anesthésie, remplissage, saignement, drogues, incidents…" aria-label="Transmission orale" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" data-protonpass-ignore="true"></textarea>
+                    <textarea class="inp grow" id="pt-transmission" data-field="transmission" placeholder="Déroulé de l'anesthésie et de la chirurgie : type d'anesthésie, remplissage, saignement, drogues, incidents…" aria-label="Transmission" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" data-protonpass-ignore="true"></textarea>
                 </div>
 
                 <div class="blk" id="blk-surv" style="--c: var(--warning)">
@@ -1101,7 +1178,7 @@ mark.hl { background: color-mix(in srgb, var(--warning) 35%, transparent); color
             <div class="col">
                 <div class="blk" id="blk-avoir" style="--c: var(--danger)">
                     <div class="blk-title"><span class="ico"><i class="fas fa-eye"></i></span>Résultats à voir<span class="cnt" id="avoir-cnt"></span></div>
-                    <ul class="chk-list" id="avoir-list"></ul>
+                    <ul class="chk-list" id="avoir-list" data-anim-out></ul>
                     <form class="add-form" id="avoir-form" autocomplete="off">
                         <div class="seg cats mini" role="radiogroup" aria-label="Type" id="avoir-cats"></div>
                         <div class="add-line">
@@ -1114,7 +1191,7 @@ mark.hl { background: color-mix(in srgb, var(--warning) 35%, transparent); color
 
                 <div class="blk" id="blk-tasks" style="--c: var(--success)">
                     <div class="blk-title"><span class="ico"><i class="fas fa-list-check"></i></span>Tâches<span class="cnt" id="tasks-cnt"></span></div>
-                    <ul class="chk-list" id="tasks-list"></ul>
+                    <ul class="chk-list" id="tasks-list" data-anim-out></ul>
                     <form class="add-form" id="tasks-form" autocomplete="off">
                         <div class="chips" data-chips="tasks"></div>
                         <div class="add-line">
@@ -1127,7 +1204,7 @@ mark.hl { background: color-mix(in srgb, var(--warning) 35%, transparent); color
 
                 <div class="blk" id="blk-presc" style="--c: #0ea5e9">
                     <div class="blk-title"><span class="ico"><i class="fas fa-prescription-bottle-medical"></i></span>Prescriptions<span class="cnt" id="presc-cnt"></span></div>
-                    <ul class="chk-list" id="presc-list"></ul>
+                    <ul class="chk-list" id="presc-list" data-anim-out></ul>
                     <form class="add-form" id="presc-form" autocomplete="off">
                         <div class="chips" id="presc-chips"></div>
                         <div class="presc-line">
@@ -1136,7 +1213,7 @@ mark.hl { background: color-mix(in srgb, var(--warning) 35%, transparent); color
                             <input class="inp" name="qty" placeholder="Qté" aria-label="Quantité" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" data-protonpass-ignore="true">
                             <button type="submit" class="btn-add" aria-label="Ajouter la prescription"><i class="fas fa-plus"></i></button>
                         </div>
-                        <div class="hint">Touchez un médicament : la dose usuelle est proposée, modifiable avant d'ajouter. Cochez quand c'est administré.</div>
+                        <div class="hint">Touchez un médicament : la dose usuelle est proposée, modifiable avant d'ajouter.</div>
                     </form>
                 </div>
 
@@ -1186,6 +1263,7 @@ mark.hl { background: color-mix(in srgb, var(--warning) 35%, transparent); color
         <div class="annu-tools" id="annu-tools">
             <button type="button" class="btn btn-ghost btn-sm" data-act="annu-add"><i class="fas fa-plus"></i> Ajouter un numéro</button>
             <button type="button" class="btn btn-ghost btn-sm" data-act="annu-import"><i class="fas fa-file-import"></i> Importer un fichier</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-act="annu-reset"><i class="fas fa-rotate-left"></i> Revenir à l'annuaire HEGP</button>
         </div>
         <div id="annu-list"></div>
         <input type="file" id="annu-file" accept=".json,.pdf,application/json,application/pdf" hidden>
@@ -1224,7 +1302,7 @@ mark.hl { background: color-mix(in srgb, var(--warning) 35%, transparent); color
 </dialog>
 
 <!-- Transmission de sortie -->
-<dialog class="dlg" id="dlg-tx" aria-labelledby="tx-title">
+<dialog class="dlg wide" id="dlg-tx" aria-labelledby="tx-title">
     <div class="unified-modal-header">
         <div class="unified-modal-title">
             <div class="unified-modal-icon"><i class="fas fa-file-export"></i></div>
@@ -1244,6 +1322,28 @@ mark.hl { background: color-mix(in srgb, var(--warning) 35%, transparent); color
         <button type="button" class="tpx-btn tpx-btn-primary" id="tx-copy"><i class="fas fa-copy"></i> Copier</button>
     </div>
 </dialog>
+
+<!-- Transmission de toute la salle -->
+<dialog class="dlg wide" id="dlg-room" aria-labelledby="room-title">
+    <div class="unified-modal-header">
+        <div class="unified-modal-title">
+            <div class="unified-modal-icon"><i class="fas fa-file-lines"></i></div>
+            <div class="unified-modal-text">
+                <h1 class="unified-modal-heading" id="room-title">Transmission de la salle</h1>
+                <div class="unified-modal-sub" id="room-sub"></div>
+            </div>
+        </div>
+        <button type="button" class="notes-close-btn" data-close aria-label="Fermer"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="dlg-body room-body">
+        <div class="room-doc" id="room-doc"></div>
+    </div>
+    <div class="help-modal-footer">
+        <button type="button" class="tpx-btn" id="room-print"><i class="fas fa-print"></i> Imprimer</button>
+        <button type="button" class="tpx-btn tpx-btn-primary" id="room-copy"><i class="fas fa-copy"></i> Copier pour Word</button>
+    </div>
+</dialog>
+<div id="print-root" aria-hidden="true"></div>
 
 <!-- Confirmation -->
 <dialog class="dlg narrow" id="dlg-confirm" aria-labelledby="cf-title">
@@ -1445,15 +1545,29 @@ function morphNode(a, b, anim) {
     morphKids(a, b, anim);
 }
 const sameKind = (a, b) => a.nodeType === b.nodeType && (a.nodeType !== 1 || (a.tagName === b.tagName && !a.dataset.key));
+/* Un élément retiré se replie et s'efface sur place (listes marquées data-anim-out) au lieu de disparaître d'un coup */
+function leaveOut(x) {
+    if (x.classList.contains('leaving-out')) return;
+    if (!x.closest('[data-anim-out]') || matchMedia('(prefers-reduced-motion: reduce)').matches) { x.remove(); return; }
+    x.style.setProperty('--h', x.offsetHeight + 'px');
+    x.classList.add('leaving-out');
+    x._lt = setTimeout(() => x.remove(), 320);
+}
 function morphKids(from, to, anim) {
-    const keyed = new Map();
+    const keyed = new Map(), wanted = new Set();
     for (const c of from.children) if (c.dataset.key) keyed.set(c.dataset.key, c);
+    for (const c of to.children) if (c.dataset.key) wanted.add(c.dataset.key);
     let cur = from.firstChild;
+    const skipLeaving = () => {   /* les éléments qui partent restent à leur place le temps de s'effacer */
+        while (cur && cur.nodeType === 1 && cur.dataset.key && !wanted.has(cur.dataset.key)) { const x = cur; cur = cur.nextSibling; leaveOut(x); }
+    };
     for (const n of [...to.childNodes]) {
+        skipLeaving();
         const key = n.nodeType === 1 ? n.dataset.key : '';
         let m = null;
         if (key) { m = keyed.get(key) || null; keyed.delete(key); }
         else if (cur && sameKind(cur, n)) m = cur;
+        if (m && m.nodeType === 1 && m.classList.contains('leaving-out')) { clearTimeout(m._lt); m.classList.remove('leaving-out'); m.style.removeProperty('--h'); }   /* revenu (annulation) */
         if (m) {
             if (m === cur) cur = cur.nextSibling;
             else { m.classList.remove('anim-in'); from.insertBefore(m, cur); }   /* déplacé : sans rejouer l'animation */
@@ -1463,7 +1577,7 @@ function morphKids(from, to, anim) {
             from.insertBefore(n, cur);
         }
     }
-    while (cur) { const nx = cur.nextSibling; cur.remove(); cur = nx; }
+    while (cur) { const nx = cur.nextSibling; if (cur.nodeType === 1 && cur.dataset.key) leaveOut(cur); else cur.remove(); cur = nx; }
 }
 function renderInto(el, html) {
     if (el._html === html) return;           /* rien n'a changé : on ne touche à rien */
@@ -1652,7 +1766,7 @@ function renderPatients(now) {
                 ${p.ready ? `<span class="pt-tag ready"><i class="fas fa-door-open"></i>Prêt à remonter (signé)${p.service ? ' · ' + esc(p.service) : ''}</span>` : ''}
                 ${avoir.length ? `<span class="pt-tag ${late ? 'warn' : ''}"><i class="fas fa-eye"></i>${avoir.length} à voir</span>` : ''}
                 ${tasks.length ? `<span class="pt-tag ${tDone === tasks.length ? 'good' : ''}"><i class="fas fa-list-check"></i>${tDone === tasks.length ? (tasks.length > 1 ? 'Toutes les tâches faites' : 'Tâche faite') : `${tDone}/${tasks.length} tâche${tDone > 1 ? 's' : ''} faite${tDone > 1 ? 's' : ''}`}</span>` : ''}
-                ${presc.length ? `<span class="pt-tag ${presc.every(([, x]) => x.done) ? 'good' : ''}"><i class="fas fa-prescription-bottle-medical"></i>${presc.filter(([, x]) => x.done).length}/${presc.length} administré${presc.length > 1 ? 's' : ''}</span>` : ''}
+                ${presc.length ? `<span class="pt-tag"><i class="fas fa-prescription-bottle-medical"></i>${presc.length} médicament${presc.length > 1 ? 's' : ''} prescrit${presc.length > 1 ? 's' : ''}</span>` : ''}
                 ${ald.started ? `<span class="pt-tag ${ald.ok ? 'good' : (ald.complete ? 'warn' : '')}"><i class="fas fa-clipboard-check"></i>Aldrete ${ald.complete ? ald.score + '/10' : ald.n + '/5'}</span>` : ''}
             </div>` : ''}
         </button>`;
@@ -1749,7 +1863,7 @@ function renderBoxPick(current, editId) {
     const lbl = b => (/^\d+$/.test(b) ? b : b);
     $('#f-box-pick').innerHTML = opts.map((b, i) => {
         const who = occ.get(b);
-        return `<input type="radio" name="fbox" id="fbox-${i}" value="${esc(b)}" ${b === cur ? 'checked' : ''}><label for="fbox-${i}" class="${/^\d+$/.test(b) ? '' : 'wide'} ${who ? 'busy' : ''}">${esc(lbl(b))}${who ? `<small>${esc(upperName(who[0]) || 'occupé')}</small>` : ''}</label>`;
+        return `<input type="radio" name="fbox" id="fbox-${i}" value="${esc(b)}" ${b === cur ? 'checked' : ''} ${who && b !== cur ? 'disabled' : ''}><label for="fbox-${i}" class="${/^\d+$/.test(b) ? '' : 'wide'} ${who ? 'busy' : ''}">${esc(lbl(b))}${who ? `<small>${esc(upperName(who[0]) || 'occupé')}</small>` : ''}</label>`;
     }).join('') + `<input type="radio" name="fbox" id="fbox-none" value="" ${cur ? '' : 'checked'}><label for="fbox-none" class="none">Sans box</label>`;
 }
 
@@ -1764,8 +1878,9 @@ function planTile(box, list, now, col, row) {
     const late = avoir.filter(([, a]) => !a.due || a.due <= now).length;
     const rem = entriesOf(p.tasks).filter(([, x]) => !x.done && x.remindAt && x.remindAt <= now).length;
     const ald = aldreteOf(p);
-    return `<button type="button" class="plan-box st-${t.st}${p.ready ? ' is-ready' : ''}${dechoc ? ' dechoc' : ''}" style="${pos}" data-open="${esc(id)}" data-key="b-${esc(box)}">
-        <div class="pb-top"><span class="pb-num">${esc(boxLabel(box))}</span><span class="pb-tags">${p.ready ? '<span class="pb-tag ready"><i class="fas fa-door-open"></i>Signé</span>' : ''}${rem ? `<span class="pb-tag rem"><i class="fas fa-bell"></i>${rem}</span>` : ''}${late ? `<span class="pb-tag warn"><i class="fas fa-eye"></i>${late}</span>` : ''}${ald.complete ? `<span class="pb-tag">A ${ald.score}</span>` : ''}</span></div>
+    const nPresc = entriesOf(p.presc).length;
+    return `<button type="button" class="plan-box st-${t.st}${p.ready ? ' is-ready' : ''}${dechoc ? ' dechoc' : ''}" style="${pos}" data-open="${esc(id)}" data-box="${esc(box)}" data-key="b-${esc(box)}"><span class="pb-grip" data-grip="${esc(id)}" aria-hidden="true"><i class="fas fa-grip-vertical"></i></span>
+        <div class="pb-top"><span class="pb-num">${esc(boxLabel(box))}</span><span class="pb-tags">${p.ready ? '<span class="pb-tag ready"><i class="fas fa-door-open"></i>Signé</span>' : ''}${rem ? `<span class="pb-tag rem"><i class="fas fa-bell"></i>${rem}</span>` : ''}${late ? `<span class="pb-tag warn"><i class="fas fa-eye"></i>${late}</span>` : ''}${nPresc ? `<span class="pb-tag"><i class="fas fa-pills"></i>${nPresc}</span>` : ''}${ald.complete ? `<span class="pb-tag">A ${ald.score}</span>` : ''}</span></div>
         <div class="pb-name">${esc(upperName(p))} <span>${esc(p.prenom || '')}</span></div>
         <div class="pb-meta">${esc(p.intervention || '')}</div>
         <div class="pb-time"><b>${fmtDur(t.el)}</b><span>min. ${fmtDur(t.min)}</span></div>
@@ -1774,6 +1889,7 @@ function planTile(box, list, now, col, row) {
     </button>`;
 }
 function renderPlan(now, al) {
+    if (dnd.lifted) return;   /* déplacement en cours : on ne touche pas au plan */
     const byBox = new Map(), nobox = [];
     for (const [id, p] of sortedPatients()) {
         const k = String(p.box || '').trim();
@@ -1795,7 +1911,7 @@ function renderPlan(now, al) {
         PLAN_RIGHT.forEach((b, i) => { h += planTile(b, byBox.get(b) || [], now, 3, i + 1); });
     }
     renderInto($('#plan'), h);
-    renderInto($('#plan-nobox'), nobox.length ? `<div class="section-card" data-key="nobox"><div class="section-header"><div class="section-title" style="--c:var(--gray-500)"><span class="ico"><i class="fas fa-circle-question"></i></span>Sans box</div><span class="section-count">${nobox.length}</span></div><ul class="row-list">${nobox.map(([id, p]) => `<li class="row" data-key="${esc(id)}"><div class="row-main" data-open="${esc(id)}"><div class="row-title"><span class="who">${esc(fullName(p))}</span>${p.box ? ' · ' + esc(boxLabel(p.box)) : ''}</div><div class="row-sub">${fmtDur(timing(p, now).el)} en SSPI · touchez pour lui attribuer un box (crayon)</div></div></li>`).join('')}</ul></div>` : '');
+    renderInto($('#plan-nobox'), nobox.length ? `<div class="section-card" data-key="nobox"><div class="section-header"><div class="section-title" style="--c:var(--gray-500)"><span class="ico"><i class="fas fa-circle-question"></i></span>Sans box</div><span class="section-count">${nobox.length}</span></div><ul class="row-list">${nobox.map(([id, p]) => `<li class="row" data-key="${esc(id)}"><div class="row-main" data-open="${esc(id)}"><div class="row-title"><span class="who">${esc(fullName(p))}</span>${p.box ? ' · ' + esc(boxLabel(p.box)) : ''}</div><div class="row-sub">${fmtDur(timing(p, now).el)} en SSPI · glissez-le sur un box libre</div></div><span class="pb-grip" data-grip="${esc(id)}" aria-hidden="true"><i class="fas fa-grip-vertical"></i></span></li>`).join('')}</ul></div>` : '');
 }
 function planCenter(now, al, pos) {
     const d = new Date(now);
@@ -1809,11 +1925,136 @@ function planCenter(now, al, pos) {
             <div class="pc-stat" style="--c:var(--st-ready)"><b>${al.ready.length}</b><span>signés</span></div>
             <div class="pc-stat" style="--c:var(--danger)"><b>${al.avoirNow.length + al.remDue.length}</b><span>à voir / rappels</span></div>
         </div>
-        ${document.fullscreenEnabled ? `<button type="button" class="btn btn-ghost btn-sm pc-full" data-act="plan-fs"><i class="fas ${fs ? 'fa-compress' : 'fa-expand'}"></i> ${fs ? 'Quitter le plein écran' : 'Plein écran (poste)'}</button>` : ''}
     </div></div>`;
 }
 /* Plein écran : seul le plan reste, l'horloge et les durées avancent toutes seules */
-function syncFs() { document.documentElement.classList.toggle('fs-plan', !!document.fullscreenElement && currentPage === 'plan'); renderAll(); }
+function syncFsClass() { document.documentElement.classList.toggle('fs-plan', !!document.fullscreenElement && currentPage === 'patients' && patView === 'plan'); }
+function syncFs() { syncFsClass(); renderAll(); }
+
+/* ─────────────── Patients : Liste ou Plan de salle ─────────────── */
+let patView = 'list';
+try { patView = localStorage.getItem('biboux_pview') === 'plan' ? 'plan' : 'list'; } catch (e) {}
+function moveViewPill() {
+    const b = $('.view-btn.on'), pill = $('#view-pill');
+    if (!b || !b.offsetWidth) return;
+    pill.style.width = b.offsetWidth + 'px';
+    pill.style.transform = `translateX(${b.offsetLeft}px)`;
+}
+function setView(v, animate = true) {
+    patView = v === 'plan' ? 'plan' : 'list';
+    try { localStorage.setItem('biboux_pview', patView); } catch (e) {}
+    $$('.view-btn').forEach(b => { const on = b.dataset.view === patView; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+    $('#view-plan').hidden = patView !== 'plan';
+    $('#view-list').hidden = patView !== 'list';
+    const shown = patView === 'plan' ? $('#view-plan') : $('#view-list');
+    if (animate) { shown.classList.remove('page-entering'); void shown.offsetWidth; shown.classList.add('page-entering'); }
+    moveViewPill();
+    syncFsClass();
+}
+$$('.view-btn').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
+addEventListener('resize', moveViewPill);
+setView(patView, false);
+
+/* ─────────────── Glisser-déposer des patients sur le plan ───────────────
+   Comme TypixClin : on attrape la poignée (ou la carte à la souris), une copie opaque suit le pointeur,
+   le box visé s'allume ; lâcher sur un box libre = déplacer, sur un box occupé = échanger les deux patients. */
+const dnd = { id: null, src: null, ghost: null, ox: 0, oy: 0, sx: 0, sy: 0, over: null, lifted: false, x: 0, y: 0, raf: 0, speed: 0 };
+let suppressClick = false;
+function dndTargetAt(x, y) {
+    for (const el of document.elementsFromPoint(x, y)) {
+        const t = el.closest && el.closest('.plan-box[data-box]');
+        if (t && t !== dnd.src && !t.classList.contains('pb-ghost')) return t;
+    }
+    return null;
+}
+function dndLift() {
+    const r = dnd.src.getBoundingClientRect();
+    dnd.ox = dnd.sx - r.left; dnd.oy = dnd.sy - r.top;
+    const g = dnd.src.cloneNode(true);
+    g.classList.add('pb-ghost'); g.classList.remove('drop-over', 'anim-in');
+    g.removeAttribute('data-key'); g.removeAttribute('data-open'); g.removeAttribute('style');
+    g.style.width = r.width + 'px'; g.style.height = r.height + 'px';
+    g.style.left = r.left + 'px'; g.style.top = r.top + 'px';
+    document.body.appendChild(g);
+    dnd.ghost = g; dnd.lifted = true;
+    dnd.src.classList.add('dragging');
+    document.documentElement.classList.add('dnd-on');
+    try { if (navigator.vibrate && navigator.userActivation?.hasBeenActive) navigator.vibrate(15); } catch (e) {}
+}
+function dndAutoScroll() {
+    if (!dnd.lifted || !dnd.speed) { dnd.raf = 0; return; }
+    scrollBy(0, dnd.speed);
+    dndHover(dnd.x, dnd.y);
+    dnd.raf = requestAnimationFrame(dndAutoScroll);
+}
+function dndHover(x, y) {
+    const t = dndTargetAt(x, y);
+    if (t === dnd.over) return;
+    dnd.over?.classList.remove('drop-over');
+    dnd.over = t;
+    t?.classList.add('drop-over');
+}
+function dndMove(e) {
+    if (!dnd.src) return;
+    dnd.x = e.clientX; dnd.y = e.clientY;
+    if (!dnd.lifted) { if (Math.hypot(e.clientX - dnd.sx, e.clientY - dnd.sy) < 6) return; dndLift(); }
+    e.preventDefault();
+    dnd.ghost.style.left = (e.clientX - dnd.ox) + 'px';
+    dnd.ghost.style.top = (e.clientY - dnd.oy) + 'px';
+    dndHover(e.clientX, e.clientY);
+    const vh = innerHeight, zone = Math.round(vh * .15);   /* défilement automatique près des bords */
+    dnd.speed = e.clientY < zone ? -(10 + Math.round(30 * (1 - e.clientY / zone))) : (e.clientY > vh - zone ? 10 + Math.round(30 * (1 - (vh - e.clientY) / zone)) : 0);
+    if (dnd.speed && !dnd.raf) dnd.raf = requestAnimationFrame(dndAutoScroll);
+}
+function dndEnd(e, cancelled) {
+    document.removeEventListener('pointermove', dndMove);
+    document.removeEventListener('pointerup', dndUp);
+    document.removeEventListener('pointercancel', dndCancel);
+    if (dnd.raf) cancelAnimationFrame(dnd.raf);
+    const { id, src, ghost, over, lifted } = dnd;
+    Object.assign(dnd, { id: null, src: null, ghost: null, over: null, lifted: false, raf: 0, speed: 0 });
+    document.documentElement.classList.remove('dnd-on');
+    if (!lifted) return;
+    suppressClick = true; setTimeout(() => { suppressClick = false; }, 60);
+    over?.classList.remove('drop-over');
+    const box = !cancelled && over ? over.dataset.box : null;
+    const finish = () => { ghost?.remove(); src?.classList.remove('dragging'); renderAll(); if (box) $(`.plan-box[data-box="${CSS.escape(box)}"]`)?.classList.add('just-moved'); };
+    if (box && ghost) {   /* la copie se pose sur le box visé */
+        const r = over.getBoundingClientRect();
+        ghost.classList.add('landing');
+        Object.assign(ghost.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+        movePatient(id, box);
+        setTimeout(finish, 200);
+    } else finish();
+}
+const dndUp = e => dndEnd(e, false);
+const dndCancel = e => dndEnd(e, true);
+$('#view-plan').addEventListener('pointerdown', e => {
+    if (e.button !== 0 || dnd.src) return;
+    const grip = e.target.closest('[data-grip]');
+    const tile = e.target.closest('.plan-box[data-open]');
+    let src, id;
+    if (grip) { src = grip.closest('.plan-box, .row'); id = grip.dataset.grip; e.preventDefault(); }
+    else if (tile && e.pointerType === 'mouse') { src = tile; id = tile.dataset.open; }   /* souris : toute la carte, après 6 px */
+    else return;
+    Object.assign(dnd, { id, src, sx: e.clientX, sy: e.clientY, x: e.clientX, y: e.clientY });
+    document.addEventListener('pointermove', dndMove, { passive: false });
+    document.addEventListener('pointerup', dndUp);
+    document.addEventListener('pointercancel', dndCancel);
+    if (grip) { dndLift(); }
+});
+document.addEventListener('click', e => { if (suppressClick) { e.stopPropagation(); e.preventDefault(); suppressClick = false; } }, true);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && dnd.lifted) dndEnd(e, true); });
+/* Déplacer (box libre) ou échanger (box occupé) : un seul patient par box */
+function movePatient(id, box) {
+    const p = patients.get(id);
+    if (!p) return;
+    const cur = String(p.box || '').trim();
+    if (cur === box) return;
+    const other = [...patients].find(([oid, op]) => oid !== id && String(op.box || '').trim() === box);
+    store.update(id, { box, updatedAt: Date.now() });
+    if (other) store.update(other[0], { box: cur, updatedAt: Date.now() });
+}
 document.addEventListener('fullscreenchange', syncFs);
 let planWasNarrow = matchMedia('(max-width: 900px)').matches;
 addEventListener('resize', () => { const n = matchMedia('(max-width: 900px)').matches; if (n !== planWasNarrow) { planWasNarrow = n; renderAll(); } });
@@ -1875,6 +2116,7 @@ function renderCounters(now, al) {
         $$('[data-badge="alerts"]').forEach(b => { b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); });
     }
     prevAlertCount = alertCount;
+    hnav.sync();
     document.title = (alertCount ? `(${alertCount}) ` : '') + 'BibouX — Salle de réveil';
 }
 
@@ -1899,7 +2141,8 @@ function movePill() {
     pill.style.transform = `translateX(${btn.offsetLeft}px)`;
 }
 function goTo(page, animate = true) {
-    if (!['patients', 'alerts', 'todo', 'plan', 'archive'].includes(page)) page = 'patients';
+    if (page === 'plan') { page = 'patients'; setView('plan', false); }   /* ancien onglet « Plan » */
+    if (!['patients', 'alerts', 'todo', 'archive'].includes(page)) page = 'patients';
     const changed = page !== currentPage;
     currentPage = page;
     $$('[data-page]').forEach(b => { const on = b.dataset.page === page; b.classList.toggle('active', on); b.setAttribute('aria-current', on ? 'page' : 'false'); });
@@ -1909,11 +2152,81 @@ function goTo(page, animate = true) {
         if (on && changed && animate) { s.classList.remove('page-entering'); void s.offsetWidth; s.classList.add('page-entering'); }
     });
     movePill();
-    document.documentElement.classList.toggle('fs-plan', !!document.fullscreenElement && page === 'plan');
+    syncFsClass();
+    hnav.sync();
     try { sessionStorage.setItem('biboux_page', page); } catch (e) {}
     if (changed && matchMedia('(max-width: 768px)').matches) scrollTo({ top: 0 });
 }
 addEventListener('resize', movePill);
+
+/* ─────────────── Raccourcis des onglets dans l'en-tête (ordinateur) ───────────────
+   Comme TypixClin : quand on descend et que la barre des onglets passe sous l'en-tête, ses icônes
+   apparaissent au centre de l'en-tête ; un clic change d'onglet et remonte juste au-dessus de la barre. */
+const hnav = (() => {
+    const header = $('#header'), nav = $('#app-nav');
+    let dock = null, state = 'off', busy = 0, placed = false;
+    const wide = () => !matchMedia('(max-width: 767px)').matches;
+    function build() {
+        dock = document.createElement('nav');
+        dock.id = 'tpx-hnav'; dock.setAttribute('aria-label', 'Raccourcis vers les onglets');
+        dock.innerHTML = '<span class="tpx-hn-pill" aria-hidden="true"></span>' + $$('.app-nav-btn[data-page]', nav).map((b, i) =>
+            `<button type="button" class="tpx-hn-btn" data-hn-page="${b.dataset.page}" aria-label="${esc(b.querySelector('span').textContent.trim())}" style="--hn-i:${i}"><i class="${b.querySelector('i').className}" aria-hidden="true"></i>${b.dataset.page === 'alerts' ? '<span class="tpx-hn-cnt" hidden></span>' : ''}</button>`).join('');
+        header.appendChild(dock);
+        dock.addEventListener('click', e => {
+            const b = e.target.closest('[data-hn-page]'); if (!b) return;
+            goTo(b.dataset.hnPage);
+            const top = Math.max(0, nav.getBoundingClientRect().top + scrollY - (header.getBoundingClientRect().height + 10));
+            scrollTo({ top, behavior: 'smooth' });
+        });
+    }
+    function pill(instant) {
+        const p = dock?.querySelector('.tpx-hn-pill'), b = dock?.querySelector('.tpx-hn-btn.is-active');
+        if (!p || !b || !b.offsetWidth || !dock.classList.contains('is-on')) { p?.classList.remove('is-on'); placed = false; return; }
+        const jump = instant || !placed;
+        if (jump) p.classList.add('no-tr');
+        p.style.width = b.offsetWidth + 'px'; p.style.transform = `translateX(${b.offsetLeft}px)`; p.classList.add('is-on');
+        if (jump) { void p.offsetWidth; p.classList.remove('no-tr'); }
+        placed = true;
+    }
+    function sync() {
+        if (!dock) return;
+        $$('[data-hn-page]', dock).forEach(b => { const on = b.dataset.hnPage === currentPage; b.classList.toggle('is-active', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); });
+        const real = $('.app-nav [data-badge="alerts"]'), cnt = dock.querySelector('.tpx-hn-cnt');
+        if (cnt && real) { cnt.hidden = real.hidden; cnt.textContent = real.textContent; }
+        pill(false);
+    }
+    function place() {   /* centre de l'espace libre entre le logo et les boutons de droite */
+        const hr = header.getBoundingClientRect(), l = $('.logo', header).getBoundingClientRect().right, r = $('.header-actions', header).getBoundingClientRect().left;
+        const n = dock.querySelectorAll('.tpx-hn-btn').length, w = n * 44 + (n - 1) * 4 + 10;
+        dock.style.setProperty('--hn-w', w + 'px');
+        dock.style.setProperty('--hn-cx', ((l + r) / 2 - hr.left) + 'px');
+        return r - l >= w + 24;
+    }
+    function show() {
+        if (state === 'on' || !wide()) return;
+        if (!dock) build();
+        if (!place()) return;
+        clearTimeout(busy); state = 'on'; sync();
+        if (!dock.classList.contains('is-on')) { dock.classList.add('no-tr', 'is-on', 'is-out'); void dock.offsetWidth; dock.classList.remove('no-tr'); }
+        pill(true);
+        setTimeout(() => { if (state === 'on') dock.classList.remove('is-out'); }, 16);   /* fondu sur place, icônes l'une après l'autre */
+    }
+    function hide() {
+        if (state !== 'on') return;
+        state = 'off'; clearTimeout(busy);
+        dock.classList.add('is-out');
+        busy = setTimeout(() => { if (state === 'off') dock.classList.remove('is-on', 'is-out'); }, 380);
+    }
+    function check() {
+        if ($('#main').hidden || !nav.getClientRects().length || !wide()) { hide(); return; }
+        const under = nav.getBoundingClientRect().bottom <= header.getBoundingClientRect().bottom + 1;
+        under ? show() : hide();
+    }
+    let t = 0;
+    addEventListener('scroll', () => { if (!t) t = setTimeout(() => { t = 0; check(); }, 16); }, { passive: true });
+    addEventListener('resize', () => { if (state === 'on' && (!wide() || !place())) hide(); else pill(true); check(); });
+    return { sync, check };
+})();
 
 /* ─────────────── Dialogues ─────────────── */
 function openDlg(d) { d.classList.remove('closing'); if (!d.open) d.showModal(); }
@@ -1983,16 +2296,17 @@ $('#pt-form').addEventListener('submit', e => {
     if (!nom) { $('#form-err').textContent = 'Indiquez au moins un nom (ou des initiales).'; $('#f-nom').focus(); return; }
     const ageRaw = $('#f-age').value.trim();
     const age = ageRaw === '' ? null : Math.max(0, Math.min(120, parseInt(ageRaw, 10) || 0));
+    const box = ($('#f-box-pick input:checked') || {}).value || '';
+    const taken = box && [...patients].find(([oid, op]) => oid !== editingId && String(op.box || '').trim() === box);
+    if (taken) { $('#form-err').textContent = `${boxLabel(box)} est déjà occupé par ${fullName(taken[1])}.`; return; }
     const minSurv = durForm.get();
     const arrivalAt = timeToMs($('#f-arr').value, 'past') ?? (editingId ? getPt(editingId)?.arrivalAt : Date.now()) ?? Date.now();
-    const fields = { nom, prenom: $('#f-prenom').value.trim(), age, box: ($('#f-box-pick input:checked') || {}).value || '', intervention: $('#f-interv').value.trim(), service: $('#f-service').value.trim(), minSurv, arrivalAt };
+    const fields = { nom, prenom: $('#f-prenom').value.trim(), age, box, intervention: $('#f-interv').value.trim(), service: $('#f-service').value.trim(), minSurv, arrivalAt };
     closeDlg($('#dlg-form'));
     if (editingId && getPt(editingId)) {
         store.update(editingId, { ...fields, updatedAt: Date.now() });
-        toast('Informations mises à jour');
     } else {
         const id = store.add({ ...fields, ready: false, readyAt: null, transmission: '', surveillance: '', notes: '', avoir: {}, tasks: {}, presc: {}, createdAt: Date.now(), updatedAt: Date.now() });
-        toast(`${fullName(fields)} ajouté`, { icon: 'fa-user-plus' });
         setTimeout(() => openDetail(id), 240);
     }
 });
@@ -2023,6 +2337,7 @@ function openDetail(id) {
     ['transmission', 'surveillance', 'notes', 'service'].forEach(f => { const el = $(`[data-field="${f}"]`); el.value = getPt(id)[f] || ''; });
     $('#presc-form').reset();
     clearTimeout(durPtTimer); durPtTimer = null;
+    for (const l of ['#tasks-list', '#avoir-list', '#presc-list']) { const el = $(l); el.innerHTML = ''; el._html = undefined; }
     $$('.save-dot').forEach(d => d.classList.remove('show'));
     renderDetail();
     openDlg(dlgPt);
@@ -2069,9 +2384,9 @@ function renderDetail() {
         return `<li class="chk-item ${a.done ? 'done' : ''}" data-key="${esc(k)}"><button type="button" class="chk" data-act="toggle-avoir" data-id="${esc(detailId)}" data-k="${esc(k)}" aria-label="${a.done ? 'Marquer non vu' : 'Marquer comme vu'}"><i class="fas fa-check"></i></button><span class="cat cat-${c.k}"><i class="fas ${c.icon}"></i>${c.label}</span><span class="txt">${esc(a.text || '')}</span>${a.due ? `<span class="due ${late ? 'late' : ''}">${late ? 'dispo ' : 'vers '}${fmtTime(a.due)}</span>` : ''}<button type="button" class="del" data-act="del-avoir" data-id="${esc(detailId)}" data-k="${esc(k)}" aria-label="Supprimer"><i class="fas fa-trash-can"></i></button></li>`;
     }).join(''));
     /* Tâches */
-    const pr = orderTasks(p.presc).list;   /* à administrer en haut, administrés en dessous */
-    $('#presc-cnt').textContent = pr.length ? `${pr.filter(([, x]) => x.done).length}/${pr.length} administrés` : '';
-    renderInto($('#presc-list'), pr.map(([k, x]) => `<li class="chk-item ${x.done ? 'done' : ''}" data-key="${esc(k)}"><button type="button" class="chk" data-act="toggle-presc" data-id="${esc(detailId)}" data-k="${esc(k)}" aria-label="${x.done ? 'Marquer non administré' : 'Marquer administré'}"><i class="fas fa-check"></i></button><span class="txt"><span class="presc-name">${esc(x.name)}</span>${x.dose ? ` <span class="presc-dose">· ${esc(x.dose)}</span>` : ''}${x.qty ? ` <span class="presc-dose">· × ${esc(x.qty)}</span>` : ''}</span>${x.done && x.doneAt ? `<span class="given">fait ${fmtTime(x.doneAt)}</span>` : `<span class="due">${fmtTime(x.createdAt)}</span>`}<button type="button" class="del" data-act="del-presc" data-id="${esc(detailId)}" data-k="${esc(k)}" aria-label="Supprimer"><i class="fas fa-trash-can"></i></button></li>`).join(''));
+    const pr = entriesOf(p.presc);   /* simple liste des médicaments prescrits, dans l'ordre */
+    $('#presc-cnt').textContent = pr.length ? `${pr.length} prescrit${pr.length > 1 ? 's' : ''}` : '';
+    renderInto($('#presc-list'), pr.map(([k, x]) => `<li class="chk-item presc-item" data-key="${esc(k)}"><span class="presc-ico"><i class="fas fa-pills"></i></span><span class="txt"><span class="presc-name">${esc(x.name)}</span>${x.dose ? ` <span class="presc-dose">· ${esc(x.dose)}</span>` : ''}${x.qty ? ` <span class="presc-dose">· × ${esc(x.qty)}</span>` : ''}</span><span class="due">${fmtTime(x.createdAt)}</span><button type="button" class="del" data-act="del-presc" data-id="${esc(detailId)}" data-k="${esc(k)}" aria-label="Supprimer"><i class="fas fa-trash-can"></i></button></li>`).join(''));
     const tk = orderTasks(p.tasks).list;
     $('#tasks-cnt').textContent = tk.length ? `${tk.filter(([, x]) => x.done).length}/${tk.length} faites` : '';
     renderInto($('#tasks-list'), tk.map(([k, x]) => `<li class="chk-item ${x.done ? 'done' : ''}" data-key="${esc(k)}"><button type="button" class="chk" data-act="toggle-task" data-id="${esc(detailId)}" data-k="${esc(k)}" aria-label="${x.done ? 'Marquer à faire' : 'Marquer comme fait'}"><i class="fas fa-check"></i></button><span class="txt">${esc(x.text)}</span>${x.remindAt && !x.done ? `<span class="due ${x.remindAt <= now ? 'late' : ''}"><i class="fas fa-bell"></i> ${fmtTime(x.remindAt)}</span>` : ''}<button type="button" class="del" data-act="del-task" data-id="${esc(detailId)}" data-k="${esc(k)}" aria-label="Supprimer"><i class="fas fa-trash-can"></i></button></li>`).join(''));
@@ -2174,7 +2489,7 @@ $$('dialog.dlg').forEach(d => d.addEventListener('scroll', () => { if (d.scrollT
 
 $('#pt-arr').addEventListener('change', e => {
     const t = timeToMs(e.target.value, 'past');
-    if (t && detailId) { store.update(detailId, { arrivalAt: t, updatedAt: Date.now() }); toast('Heure d\'arrivée modifiée', { icon: 'fa-clock' }); }
+    if (t && detailId) { store.update(detailId, { arrivalAt: t, updatedAt: Date.now() }); }
 });
 let durPtTimer = null;
 const durPt = makeDur($('#pt-dur'), v => {
@@ -2199,7 +2514,6 @@ $('#pt-ready').addEventListener('change', e => {
     if (!detailId) return;
     const on = e.target.checked;
     store.update(detailId, { ready: on, readyAt: on ? Date.now() : null, updatedAt: Date.now() });
-    if (on) toast('Patient prêt à remonter (signé)', { icon: 'fa-door-open' });
 });
 $('#avoir-form').addEventListener('submit', e => {
     e.preventDefault();
@@ -2217,7 +2531,6 @@ $('#avoir-form').addEventListener('submit', e => {
 function remOf(form, name) {
     const m = parseInt((form.querySelector(`[name="${name}"]:checked`) || {}).value, 10) || 0;
     const first = form.querySelector(`#${name}-0`); if (first) first.checked = true;
-    if (m) toast(`Rappel à ${fmtTime(Date.now() + m * MIN)}`, { icon: 'fa-bell' });
     return m ? Date.now() + m * MIN : null;
 }
 /* Rappels : vérifiés toutes les 5 s ; à l'échéance, message + vibration (téléphone) + section « Rappels » dans Alertes */
@@ -2281,13 +2594,20 @@ $('#tasks-form').addEventListener('submit', e => {
 });
 
 /* ─────────────── Copier dans le presse-papiers ─────────────── */
-async function copyText(text, msg) {
+function flashCopied(btn) {
+    if (!btn) return;
+    clearTimeout(btn._ct);
+    if (!btn._orig) btn._orig = btn.innerHTML;
+    btn.innerHTML = '<i class="fas fa-check"></i> Copié';
+    btn._ct = setTimeout(() => { btn.innerHTML = btn._orig; }, 1800);
+}
+async function copyText(text, btn) {
     try { await navigator.clipboard.writeText(text); }
     catch (e) {
         const ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;opacity:0';
         document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (x) {} ta.remove();
     }
-    toast(msg || 'Copié', { icon: 'fa-copy' });
+    flashCopied(btn);
 }
 
 /* ─────────────── Transmission de sortie (résumé prêt à copier / dicter à l'étage) ─────────────── */
@@ -2301,7 +2621,7 @@ function txText(p) {
     L.push(`SSPI : arrivée ${fmtTime(p.arrivalAt)}, ${p.archived ? 'sortie' : 'transmission'} à ${fmtTime(end)} (${fmtDur(end - (p.arrivalAt || end))} ; surveillance min. ${fmtDur(t.min)})`);
     if (p.service) L.push('Remonte en : ' + p.service);
     if (r.started) {
-        const det = ALDRETE.filter(x => [0, 1, 2].includes(a[x.k])).map(x => x.label.replace(/ \(.*\)$/, '').toLowerCase() + ' ' + a[x.k]).join(', ');
+        const det = ALDRETE.filter(x => [0, 1, 2].includes(a[x.k])).map(x => x.label.replace(/ \(.*\)$/, '') + ' ' + a[x.k]).join(', ');
         L.push(`Aldrete : ${r.complete ? r.score + '/10' : r.n + '/5 critères cotés'}${r.at ? ' (' + fmtTime(r.at) + ')' : ''} : ${det}`);
         const ex = ALD_EXTRA.filter(x => a['x_' + x.k]).map(x => x.label.toLowerCase());
         if (ex.length) L.push('Vérifié : ' + ex.join(', '));
@@ -2312,13 +2632,75 @@ function txText(p) {
     block('À surveiller', p.surveillance);
     const med = x => [x.name, x.dose, x.qty ? '× ' + x.qty : ''].filter(Boolean).join(' ');
     const pr = entriesOf(p.presc);
-    block('Traitements administrés en SSPI', pr.filter(([, x]) => x.done).map(([, x]) => `- ${med(x)}${x.doneAt ? ' (' + fmtTime(x.doneAt) + ')' : ''}`).join('\n'));
-    block('Prescrits, non encore administrés', pr.filter(([, x]) => !x.done).map(([, x]) => '- ' + med(x)).join('\n'));
+    block('Prescriptions en SSPI', pr.map(([, x]) => `- ${med(x)} (${fmtTime(x.createdAt)})`).join('\n'));
     block('Résultats en attente', entriesOf(p.avoir).filter(([, x]) => !x.done).map(([, x]) => `- ${catOf(x.cat).label} : ${x.text || ''}${x.due ? ' (dispo vers ' + fmtTime(x.due) + ')' : ''}`).join('\n'));
     block('Reste à faire', entriesOf(p.tasks).filter(([, x]) => !x.done).map(([, x]) => '- ' + x.text).join('\n'));
     block('Notes', p.notes);
     return L.join('\n');
 }
+/* ─────────────── Transmission de toute la salle (patients encore présents) ─────────────── */
+const boxRank = b => { const k = String(b || '').trim(); const i = ALL_BOXES.indexOf(k); return i < 0 ? (k ? 90 : 99) : i; };
+function roomPatients() { return sortedPatients().sort((a, b) => boxRank(a[1].box) - boxRank(b[1].box) || (a[1].arrivalAt || 0) - (b[1].arrivalAt || 0)); }
+function roomDoc() {
+    const now = Date.now(), list = roomPatients();
+    const day = new Date(now).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    const F = 'font-family:Arial,Helvetica,sans-serif;';
+    const lines = t => esc(String(t || '').trim()).replace(/\n/g, '<br>');
+    const row = (k, v) => v ? `<tr><td style="${F}font-size:9.5pt;color:#6b7280;vertical-align:top;padding:2px 10px 2px 0;white-space:nowrap;width:118px">${k}</td><td style="${F}font-size:10pt;color:#111827;vertical-align:top;padding:2px 0">${v}</td></tr>` : '';
+    const med = x => [x.name, x.dose, x.qty ? '× ' + x.qty : ''].filter(Boolean).map(esc).join(' ');
+    let html = `<div style="${F}color:#111827"><h1 style="${F}font-size:16pt;margin:0 0 2px">Transmissions SSPI</h1><p style="${F}font-size:10pt;color:#6b7280;margin:0 0 14px">${esc(day.charAt(0).toUpperCase() + day.slice(1))} · ${fmtTime(now)} · ${list.length} patient${list.length > 1 ? 's' : ''} en salle de réveil</p>`;
+    const text = [`TRANSMISSIONS SSPI — ${day} — ${fmtTime(now)} — ${list.length} patient(s)`];
+    if (!list.length) html += `<p style="${F}font-size:10.5pt">Aucun patient en salle de réveil.</p>`;
+    for (const [, p] of list) {
+        const t = timing(p, now), r = aldreteOf(p), a = p.aldrete || {};
+        const st = p.ready ? 'Prêt à remonter (signé' + (p.readyAt ? ' à ' + fmtTime(p.readyAt) : '') + ')' : (t.st === 'surv' ? `En surveillance (min. atteinte à ${fmtTime(t.reachAt)})` : 'Durée minimale atteinte');
+        const col = p.ready ? '#7c3aed' : (t.st === 'surv' ? '#2563eb' : (t.st === 'ok' ? '#059669' : '#d97706'));
+        const pr = entriesOf(p.presc), av = entriesOf(p.avoir).filter(([, x]) => !x.done), tk = entriesOf(p.tasks).filter(([, x]) => !x.done);
+        const ald = r.started ? `${r.complete ? r.score + '/10' : r.n + '/5 critères'}${r.at ? ' (' + fmtTime(r.at) + ')' : ''} : ${ALDRETE.filter(x => [0, 1, 2].includes(a[x.k])).map(x => esc(x.label.replace(/ \(.*\)$/, '')) + ' ' + a[x.k]).join(', ')}` : 'non coté';
+        html += `<div style="border:1px solid #d1d5db;border-left:4px solid ${col};border-radius:6px;padding:8px 12px;margin:0 0 10px;page-break-inside:avoid;break-inside:avoid">
+            <p style="${F}font-size:12pt;font-weight:bold;margin:0 0 2px">${p.box ? esc(boxLabel(p.box)) + ' — ' : ''}${esc(fullName(p))}${p.age != null && p.age !== '' ? `<span style="font-weight:normal;color:#6b7280">, ${esc(p.age)} ans</span>` : ''}</p>
+            <p style="${F}font-size:9.5pt;margin:0 0 6px;color:${col};font-weight:bold">${esc(st)}${p.service ? ' · remonte en ' + esc(p.service) : ''}</p>
+            <table style="border-collapse:collapse;width:100%">
+            ${row('Intervention', esc(p.intervention || ''))}
+            ${row('SSPI', `arrivée ${fmtTime(p.arrivalAt)} · ${fmtDur(t.el)} (min. ${fmtDur(t.min)})`)}
+            ${row('Aldrete', ald)}
+            ${row('Per-op', lines(p.transmission))}
+            ${row('À surveiller', lines(p.surveillance))}
+            ${row('Prescriptions', pr.map(([, x]) => med(x) + ' (' + fmtTime(x.createdAt) + ')').join('<br>'))}
+            ${row('Résultats', av.map(([, x]) => esc(catOf(x.cat).label + ' : ' + (x.text || '')) + (x.due ? ' (vers ' + fmtTime(x.due) + ')' : '')).join('<br>'))}
+            ${row('À faire', tk.map(([, x]) => esc(x.text) + (x.remindAt ? ' (rappel ' + fmtTime(x.remindAt) + ')' : '')).join('<br>'))}
+            ${row('Notes', lines(p.notes))}
+            </table></div>`;
+        text.push('', '────────────────────────', txText(p));
+    }
+    html += '</div>';
+    return { html, text: text.join('\n'), n: list.length };
+}
+function openRoom() {
+    const d = roomDoc();
+    $('#room-sub').textContent = `${d.n} patient${d.n > 1 ? 's' : ''} encore en salle · à copier dans Word ou à imprimer`;
+    $('#room-doc').innerHTML = d.html;
+    openDlg($('#dlg-room'));
+    $('#dlg-room .dlg-body').scrollTop = 0;
+}
+$('#room-copy').addEventListener('click', async () => {
+    const d = roomDoc();
+    try {
+        await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([d.html], { type: 'text/html' }), 'text/plain': new Blob([d.text], { type: 'text/plain' }) })]);
+    } catch (e) {   /* repli : copie de l'aperçu sélectionné (garde la mise en forme) */
+        const sel = getSelection(), range = document.createRange();
+        range.selectNodeContents($('#room-doc')); sel.removeAllRanges(); sel.addRange(range);
+        try { document.execCommand('copy'); } catch (x) {}
+        sel.removeAllRanges();
+    }
+    flashCopied($('#room-copy'));
+});
+$('#room-print').addEventListener('click', () => {
+    $('#print-root').innerHTML = roomDoc().html;
+    window.print();
+});
+addEventListener('afterprint', () => { $('#print-root').innerHTML = ''; });
+
 function openTx(id) {
     const p = getPt(id);
     if (!p) return;
@@ -2328,7 +2710,7 @@ function openTx(id) {
     openDlg($('#dlg-tx'));
     $('#dlg-tx .dlg-body').scrollTop = 0;
 }
-$('#tx-copy').addEventListener('click', () => copyText($('#tx-text').value, 'Transmission copiée'));
+$('#tx-copy').addEventListener('click', () => copyText($('#tx-text').value, $('#tx-copy')));
 $('#tx-share').addEventListener('click', async () => { try { await navigator.share({ title: $('#tx-sub').textContent, text: $('#tx-text').value }); } catch (e) {} });
 
 /* ─────────────── Annuaire et liens du service ───────────────
@@ -2347,11 +2729,48 @@ function numHTML(num) {
         const t = tok.trim(), d = t.replace(/[\s.]/g, '');
         if (/@/.test(t)) return `<a class="num mail" href="mailto:${esc(t)}"><i class="fas fa-envelope"></i>${esc(t)}</a>`;
         if (/^0\d{9}$/.test(d)) return `<a class="num ext" href="tel:${d}" aria-label="Appeler le ${esc(fmtPhone(d))}"><i class="fas fa-phone"></i>${esc(fmtPhone(d))}</a>`;
-        if (/^\*?\d{2,6}$/.test(d)) return `<button type="button" class="num" data-act="copy-num" data-copy="${esc(d)}" aria-label="Copier le ${esc(d)}">${esc(d)}</button>`;
+        if (/^\*?\d{2,6}$/.test(d)) return `<span class="num">${esc(d)}</span>`;
         return `<span class="num txt">${esc(t)}</span>`;
     }).join('');
 }
-function annuEntries() { return Object.entries(annu?.entries || {}).sort((a, b) => (a[1].order || 0) - (b[1].order || 0)); }
+/* Annuaire par défaut : livré avec le site (biboux-annuaire.json, fiche biboux-telephones-hegp.pdf, lien Drive).
+   Dès qu'on modifie quelque chose (favori, ajout, suppression), une copie personnelle est enregistrée dans Firestore. */
+let annuDefault = null;   /* { entries, links, pdf, pdfName } */
+function annuFromFile(data) {
+    const entries = {};
+    let order = 0;
+    for (const sct of (Array.isArray(data.sections) ? data.sections : [])) {
+        const sec = String(sct.titre || sct.title || 'Divers').slice(0, 80);
+        for (const row of (Array.isArray(sct.numeros || sct.items) ? (sct.numeros || sct.items) : [])) {
+            const [label, num] = Array.isArray(row) ? row : [row.libelle || row.label, row.numero || row.num];
+            if (!label || !num) continue;
+            order++;
+            entries['d' + order] = { sec, label: String(label).slice(0, 160), num: String(num).slice(0, 160), order, fav: false };
+        }
+    }
+    const links = {};
+    for (const k of ['drive', 'ia']) { const u = data.liens?.[k]; if (typeof u === 'string' && /^https:\/\/\S+$/i.test(u)) links[k] = u; }
+    return { entries, links, pdf: typeof data.pdf === 'string' ? data.pdf : null, pdfName: data.titre || 'Fiche des téléphones', n: order };
+}
+setTimeout(async () => {   /* après l'initialisation du module */
+    try { const c = localStorage.getItem('biboux_annu_default'); if (c) { annuDefault = annuFromFile(JSON.parse(c)); renderAnnu(); } } catch (e) {}
+    try {
+        const r = await fetch('biboux-annuaire.json', { cache: 'no-cache' });
+        if (!r.ok) return;
+        const txt = await r.text();
+        annuDefault = annuFromFile(JSON.parse(txt));
+        try { localStorage.setItem('biboux_annu_default', txt); } catch (e) {}   /* disponible hors ligne */
+        renderAnnu();
+    } catch (e) {}
+}, 0);
+const annuCustom = () => !!(annu && (annu.custom || Object.keys(annu.entries || {}).length));
+const annuMap = () => annuCustom() ? (annu.entries || {}) : (annuDefault?.entries || {});
+const annuLink = k => (annu?.links && typeof annu.links[k] === 'string') ? annu.links[k] : (annuDefault?.links?.[k] || '');
+function ensureAnnu() {   /* première modification : copie personnelle de l'annuaire par défaut */
+    if (annuCustom()) return;
+    store.set(ANNU_ID, { kind: 'annuaire', custom: true, entries: structuredClone(annuDefault?.entries || {}), links: { ...(annuDefault?.links || {}), ...(annu?.links || {}) } });
+}
+function annuEntries() { return Object.entries(annuMap()).sort((a, b) => (a[1].order || 0) - (b[1].order || 0)); }
 function annuRow(id, e, q, showSec) {
     return `<li class="annu-row" data-key="${esc(id)}">
         <button type="button" class="annu-star ${e.fav ? 'on' : ''}" data-act="annu-star" data-id="${esc(id)}" aria-label="${e.fav ? 'Retirer des favoris' : 'Ajouter aux favoris'}" aria-pressed="${!!e.fav}"><i class="${e.fav ? 'fas' : 'far'} fa-star"></i></button>
@@ -2362,13 +2781,13 @@ function annuRow(id, e, q, showSec) {
     </li>`;
 }
 function renderAnnu() {
-    $('#annu-pdf-sub').textContent = annuPdf?.data ? (annuPdf.name || 'Fiche PDF').replace(/\.pdf$/i, '') : 'Importer la fiche PDF';
+    $('#annu-pdf-sub').textContent = annuPdf?.data ? (annuPdf.name || 'Fiche PDF').replace(/\.pdf$/i, '') : (annuDefault?.pdf ? annuDefault.pdfName : 'Importer la fiche PDF');
     for (const k of ['drive', 'ia']) {
-        const url = annu?.links?.[k], sub = $(`[data-link-sub="${k}"]`);
+        const url = annuLink(k), sub = $(`[data-link-sub="${k}"]`);
         sub.textContent = url ? (k === 'ia' ? 'Ouvre votre projet Claude' : url.replace(/^https?:\/\//, '').slice(0, 48)) : 'Ajouter le lien';
     }
     const list = annuEntries();
-    $('#annu-sub').textContent = list.length ? `${list.length} numéros · touchez un poste pour le copier, un 01/06 pour appeler` : 'Numéros utiles et liens du service';
+    $('#annu-sub').textContent = list.length ? `${list.length} numéros · touchez un 01/06 pour appeler` : 'Numéros utiles et liens du service';
     const wrap = $('#annu-list');
     if (!list.length) {
         renderInto(wrap, `<div class="empty" data-key="empty"><div class="empty-ico"><i class="fas fa-address-book"></i></div><h3>Annuaire vide</h3><p>Importez le fichier d'annuaire préparé à partir de l'affiche, ou ajoutez vos numéros un par un.</p><div style="display:flex;gap:.5rem;justify-content:center;flex-wrap:wrap"><button class="btn btn-primary" type="button" data-act="annu-import"><i class="fas fa-file-import"></i> Importer un fichier</button><button class="btn btn-ghost" type="button" data-act="annu-add"><i class="fas fa-plus"></i> Ajouter un numéro</button></div></div>`);
@@ -2411,9 +2830,9 @@ function openNum(ctx) {
         $('#num-title').textContent = ia ? 'Lien de l\'IA protocoles' : 'Lien du Drive du service';
         $('#num-url-lbl').textContent = ia ? 'Adresse du projet ou de la conversation Claude' : 'Adresse du Drive';
         $('#num-url-hint').textContent = ia ? 'Sur claude.ai, ouvrez le projet (claude.ai/project/…) ou la conversation (claude.ai/chat/…), copiez l\'adresse de la page et collez-la ici. Laissez vide pour retirer le lien.' : 'Collez l\'adresse du dossier partagé. Laissez vide pour retirer le lien.';
-        $('#num-url').value = annu?.links?.[ctx.link] || '';
+        $('#num-url').value = annuLink(ctx.link);
     } else {
-        const e = ctx.id ? annu?.entries?.[ctx.id] : null;
+        const e = ctx.id ? annuMap()[ctx.id] : null;
         $('#num-icon').className = 'fas fa-phone';
         $('#num-title').textContent = e ? 'Modifier le numéro' : 'Ajouter un numéro';
         $('#num-secs').innerHTML = [...new Set(annuEntries().map(([, x]) => x.sec).filter(Boolean))].map(v => `<option value="${esc(v)}"></option>`).join('');
@@ -2431,23 +2850,29 @@ $('#num-form').addEventListener('submit', e => {
         const url = $('#num-url').value.trim();
         if (url && !/^https:\/\/\S+$/i.test(url)) { $('#num-err').textContent = 'Collez une adresse complète commençant par https://'; return; }
         store.merge(ANNU_ID, { kind: 'annuaire', links: { [numCtx.link]: url } });
-        toast(url ? 'Lien enregistré' : 'Lien retiré', { icon: 'fa-link' });
     } else {
         const label = $('#num-label').value.trim(), num = $('#num-num').value.trim(), sec = $('#num-sec').value.trim() || 'Divers';
         if (!label || !num) { $('#num-err').textContent = 'Indiquez le service et au moins un numéro.'; return; }
         const id = numCtx.id || newId();
-        const old = annu?.entries?.[id];
+        const old = annuMap()[id];
         const maxOrder = Math.max(0, ...annuEntries().map(([, x]) => x.order || 0));
+        ensureAnnu();
         store.merge(ANNU_ID, { kind: 'annuaire', entries: { [id]: { sec, label, num, order: old?.order ?? maxOrder + 1, fav: !!old?.fav } } });
-        toast(old ? 'Numéro modifié' : 'Numéro ajouté', { icon: 'fa-phone' });
     }
     closeDlg($('#dlg-num'));
 });
+/* Revenir à l'annuaire livré avec le site (fiche HEGP + lien Drive) : efface la copie personnelle */
+async function resetAnnu() {
+    const ok = await confirmDlg({ title: 'Revenir à l\x27annuaire HEGP ?', text: 'Vos numéros ajoutés, modifiés et vos favoris seront remplacés par ceux de la fiche « Téléphones utiles HEGP ». Le lien Drive revient à celui du service.', ok: 'Revenir', icon: 'fa-rotate-left' });
+    if (!ok) return;
+    store.set(ANNU_ID, { kind: 'annuaire', links: annuLink('ia') ? { ia: annuLink('ia') } : {} });
+    if (annuPdf) store.remove(ANNU_PDF_ID);
+}
 async function delNum(id) {
-    const e = annu?.entries?.[id];
+    const e = annuMap()[id];
     if (!e) return;
     const ok = await confirmDlg({ title: `Supprimer « ${e.label} » ?`, text: 'Le numéro sera retiré de l\'annuaire sur tous vos appareils.', ok: 'Supprimer', icon: 'fa-trash-can' });
-    if (ok) store.update(ANNU_ID, { [`entries.${id}`]: DEL });
+    if (ok) { ensureAnnu(); store.update(ANNU_ID, { [`entries.${id}`]: DEL }); }
 }
 /* Fiche PDF : ouverte dans un nouvel onglet (lecteur PDF du téléphone ou du PC) */
 function openPdf() {
@@ -2494,7 +2919,7 @@ $('#annu-file').addEventListener('change', async e => {
     }
     const links = { ...(annu?.links || {}) }, hadDrive = !!links.drive;
     for (const k of ['drive', 'ia']) { const u = data.liens?.[k]; if (typeof u === 'string' && /^https:\/\/\S+$/i.test(u)) links[k] = u; }
-    store.set(ANNU_ID, { kind: 'annuaire', entries, links });
+    store.set(ANNU_ID, { kind: 'annuaire', custom: true, entries, links });
     let extra = '';
     if (data.pdf?.base64 && data.pdf.base64.length < PDF_MAX * 1.4) {   /* fiche PDF jointe au fichier */
         store.set(ANNU_PDF_ID, { kind: 'pdf', name: String(data.pdf.nom || data.pdf.name || 'fiche.pdf'), data: data.pdf.base64, size: Math.round(data.pdf.base64.length * .75), at: Date.now() });
@@ -2509,13 +2934,11 @@ function discharge(id) {
     if (!p) return;
     if (detailId === id) { flushSaves(); closeDlg(dlgPt); }
     store.update(id, { archived: true, dischargedAt: Date.now(), updatedAt: Date.now() });
-    toast(`${fullName(p)} est sorti · dans Anciens patients`, { icon: 'fa-box-archive', duration: 6000, action: { label: 'Annuler', fn: () => { store.update(id, { archived: false, dischargedAt: null, updatedAt: Date.now() }); toast('Sortie annulée', { icon: 'fa-rotate-left' }); } } });
 }
 function restore(id) {
     const p = archived.get(id);
     if (!p) return;
     store.update(id, { archived: false, dischargedAt: null, updatedAt: Date.now() });
-    toast(`${fullName(p)} est de retour en salle de réveil`, { icon: 'fa-rotate-left' });
 }
 async function purge(id) {
     const p = archived.get(id);
@@ -2524,7 +2947,6 @@ async function purge(id) {
     if (!ok) return;
     if (detailId === id) closeDlg(dlgPt);
     store.remove(id);
-    toast('Fiche supprimée définitivement', { icon: 'fa-trash-can' });
 }
 async function purgeAll() {
     const n = archived.size;
@@ -2532,7 +2954,6 @@ async function purgeAll() {
     const ok = await confirmDlg({ title: `Supprimer les ${n} anciens patients ?`, text: 'Toutes les fiches archivées seront effacées définitivement de tous vos appareils. Les patients encore en salle de réveil ne sont pas touchés.', ok: 'Tout supprimer', icon: 'fa-trash-can' });
     if (!ok) return;
     for (const id of [...archived.keys()]) store.remove(id);
-    toast(`${n} fiches supprimées`, { icon: 'fa-trash-can' });
 }
 
 /* ─────────────── Actions (délégation) ─────────────── */
@@ -2567,18 +2988,19 @@ document.addEventListener('click', e => {
             case 'discharge': discharge(id); return;
             case 'restore': restore(id); return;
             case 'tx': openTx(id); return;
+            case 'room-tx': openRoom(); return;
             case 'tx-open': if (detailId) { flushSaves(); openTx(detailId); } return;
             case 'annu-open': openAnnu(); return;
             case 'annu-edit': { const on = !$('#dlg-annu').classList.contains('editing'); $('#dlg-annu').classList.toggle('editing', on); a.setAttribute('aria-pressed', on); renderAnnu(); return; }
             case 'annu-add': openNum({ mode: 'entry' }); return;
             case 'annu-import': $('#annu-file').click(); return;
-            case 'annu-pdf': if (annuPdf?.data) openPdf(); else $('#annu-file').click(); return;
+            case 'annu-reset': resetAnnu(); return;
+            case 'annu-pdf': if (annuPdf?.data) openPdf(); else if (annuDefault?.pdf) window.open(annuDefault.pdf, '_blank', 'noopener'); else $('#annu-file').click(); return;
             case 'annu-ed': openNum({ mode: 'entry', id }); return;
             case 'annu-del': delNum(id); return;
-            case 'annu-star': if (annu?.entries?.[id]) store.update(ANNU_ID, { [`entries.${id}.fav`]: !annu.entries[id].fav }); return;
-            case 'copy-num': copyText(a.dataset.copy, `${a.dataset.copy} copié`); return;
+            case 'annu-star': { const e = annuMap()[id]; if (e) { ensureAnnu(); store.update(ANNU_ID, { [`entries.${id}.fav`]: !e.fav }); } return; }
             case 'link': {
-                const url = annu?.links?.[a.dataset.link];
+                const url = annuLink(a.dataset.link);
                 if (url && !$('#dlg-annu').classList.contains('editing')) window.open(url, '_blank', 'noopener');
                 else openNum({ mode: 'link', link: a.dataset.link });
                 return;
@@ -2587,9 +3009,9 @@ document.addEventListener('click', e => {
             case 'purge': purge(id); return;
             case 'purge-open': if (detailId) purge(detailId); return;
             case 'purge-all': purgeAll(); return;
-            case 'ald-ready': if (detailId) { store.update(detailId, { ready: true, readyAt: Date.now(), updatedAt: Date.now() }); toast('Patient prêt à remonter (signé)', { icon: 'fa-door-open' }); } return;
+            case 'ald-ready': if (detailId) { store.update(detailId, { ready: true, readyAt: Date.now(), updatedAt: Date.now() }); } return;
             case 'ald-reset': if (detailId && getPt(detailId)?.aldrete) store.update(detailId, { aldrete: DEL, updatedAt: Date.now() }); return;
-            case 'mark-ready': if (p) { store.update(id, { ready: true, readyAt: Date.now(), updatedAt: Date.now() }); toast('Patient prêt à remonter (signé)', { icon: 'fa-door-open' }); } return;
+            case 'mark-ready': if (p) { store.update(id, { ready: true, readyAt: Date.now(), updatedAt: Date.now() }); } return;
             case 'toggle-avoir': if (p?.avoir?.[k]) store.update(id, { [`avoir.${k}.done`]: !p.avoir[k].done, updatedAt: Date.now() }); return;
             case 'del-avoir': if (p?.avoir?.[k]) store.update(id, { [`avoir.${k}`]: DEL, updatedAt: Date.now() }); return;
             case 'toggle-task': if (p?.tasks?.[k]) { const v = !p.tasks[k].done; store.update(id, { [`tasks.${k}.done`]: v, [`tasks.${k}.doneAt`]: v ? Date.now() : null, updatedAt: Date.now() }); } return;
@@ -2599,7 +3021,7 @@ document.addEventListener('click', e => {
             case 'clear-done-general': {
                 const patch = {};
                 for (const [kk, t] of entriesOf(general?.tasks)) if (t.done) patch[`tasks.${kk}`] = DEL;
-                if (Object.keys(patch).length) { store.update(GEN_ID, { ...patch, updatedAt: Date.now() }); toast('Tâches faites effacées', { icon: 'fa-broom' }); }
+                if (Object.keys(patch).length) { store.update(GEN_ID, { ...patch, updatedAt: Date.now() }); }
                 return;
             }
         }
@@ -2633,7 +3055,8 @@ function endSkeleton() {
         html.classList.remove('bx-skel', 'bx-skel-out');
         html.classList.add('bx-skel-in');
         $('#bx-skel')?.remove(); $('.bx-sk-bnav')?.remove();
-        movePill(); requestAnimationFrame(movePill);
+        setTimeout(moveViewPill, 30);
+        movePill(); requestAnimationFrame(movePill); moveViewPill();
         setTimeout(() => html.classList.remove('bx-skel-in'), 400);
         setTimeout(showHello, 60);
     }, 200);
