@@ -750,6 +750,9 @@ html.fs-plan .pb-name { font-size: clamp(1.1rem, 1.6vw, 1.6rem); } html.fs-plan 
 .annu-nums { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .3rem; max-width: 60%; }
 .num { display: inline-flex; align-items: center; gap: .3rem; padding: .3rem .6rem; border-radius: 8px; font-family: var(--font-display); font-weight: 700; font-size: .92rem; font-variant-numeric: tabular-nums; color: var(--primary-dark); background: color-mix(in srgb, var(--primary) 9%, transparent); border: 1px solid color-mix(in srgb, var(--primary) 18%, transparent); white-space: nowrap; text-decoration: none; transition: background .15s ease, transform .12s ease; }
 a.num:hover { background: color-mix(in srgb, var(--success) 18%, transparent); }
+/* Poste interne : simple texte, rien à toucher ni à copier */
+.num.poste { background: none; border-color: transparent; padding-left: .35rem; padding-right: .35rem; cursor: default; color: var(--gray-900); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+[data-theme="dark"] .num.poste { color: #e2e8f0; }
 a.num:active { transform: scale(.95); }
 .num i { font-size: .72rem; }
 .num.ext { color: #047857; background: color-mix(in srgb, var(--success) 10%, transparent); border-color: color-mix(in srgb, var(--success) 25%, transparent); }
@@ -2729,7 +2732,7 @@ function numHTML(num) {
         const t = tok.trim(), d = t.replace(/[\s.]/g, '');
         if (/@/.test(t)) return `<a class="num mail" href="mailto:${esc(t)}"><i class="fas fa-envelope"></i>${esc(t)}</a>`;
         if (/^0\d{9}$/.test(d)) return `<a class="num ext" href="tel:${d}" aria-label="Appeler le ${esc(fmtPhone(d))}"><i class="fas fa-phone"></i>${esc(fmtPhone(d))}</a>`;
-        if (/^\*?\d{2,6}$/.test(d)) return `<span class="num">${esc(d)}</span>`;
+        if (/^\*?\d{2,6}$/.test(d)) return `<span class="num poste">${esc(d)}</span>`;
         return `<span class="num txt">${esc(t)}</span>`;
     }).join('');
 }
@@ -2763,13 +2766,16 @@ setTimeout(async () => {   /* après l'initialisation du module */
         renderAnnu();
     } catch (e) {}
 }, 0);
-const annuCustom = () => !!(annu && (annu.custom || Object.keys(annu.entries || {}).length));
-const annuMap = () => annuCustom() ? (annu.entries || {}) : (annuDefault?.entries || {});
-const annuLink = k => (annu?.links && typeof annu.links[k] === 'string') ? annu.links[k] : (annuDefault?.links?.[k] || '');
-function ensureAnnu() {   /* première modification : copie personnelle de l'annuaire par défaut */
-    if (annuCustom()) return;
-    store.set(ANNU_ID, { kind: 'annuaire', custom: true, entries: structuredClone(annuDefault?.entries || {}), links: { ...(annuDefault?.links || {}), ...(annu?.links || {}) } });
+/* Annuaire affiché = fiche HEGP (livrée avec le site) + vos ajouts / modifications / favoris par-dessus, moins les numéros retirés.
+   Un fichier importé « remplace » la fiche (replace: true) ; « Revenir à l'annuaire HEGP » efface la couche personnelle. */
+function annuMap() {
+    if (annu?.replace) return annu.entries || {};
+    const out = { ...(annuDefault?.entries || {}) };
+    for (const [id, e] of Object.entries(annu?.entries || {})) if (e && e.label) out[id] = e;
+    for (const id of Object.keys(annu?.removed || {})) delete out[id];
+    return out;
 }
+const annuLink = k => (annu?.links && typeof annu.links[k] === 'string') ? annu.links[k] : (annuDefault?.links?.[k] || '');
 function annuEntries() { return Object.entries(annuMap()).sort((a, b) => (a[1].order || 0) - (b[1].order || 0)); }
 function annuRow(id, e, q, showSec) {
     return `<li class="annu-row" data-key="${esc(id)}">
@@ -2856,7 +2862,6 @@ $('#num-form').addEventListener('submit', e => {
         const id = numCtx.id || newId();
         const old = annuMap()[id];
         const maxOrder = Math.max(0, ...annuEntries().map(([, x]) => x.order || 0));
-        ensureAnnu();
         store.merge(ANNU_ID, { kind: 'annuaire', entries: { [id]: { sec, label, num, order: old?.order ?? maxOrder + 1, fav: !!old?.fav } } });
     }
     closeDlg($('#dlg-num'));
@@ -2872,7 +2877,9 @@ async function delNum(id) {
     const e = annuMap()[id];
     if (!e) return;
     const ok = await confirmDlg({ title: `Supprimer « ${e.label} » ?`, text: 'Le numéro sera retiré de l\'annuaire sur tous vos appareils.', ok: 'Supprimer', icon: 'fa-trash-can' });
-    if (ok) { ensureAnnu(); store.update(ANNU_ID, { [`entries.${id}`]: DEL }); }
+    if (!ok) return;
+    if (annuDefault?.entries?.[id] && !annu?.replace) store.merge(ANNU_ID, { kind: 'annuaire', removed: { [id]: true } });   /* numéro de la fiche : masqué */
+    if (annu?.entries?.[id]) store.update(ANNU_ID, { [`entries.${id}`]: DEL });
 }
 /* Fiche PDF : ouverte dans un nouvel onglet (lecteur PDF du téléphone ou du PC) */
 function openPdf() {
@@ -2919,7 +2926,7 @@ $('#annu-file').addEventListener('change', async e => {
     }
     const links = { ...(annu?.links || {}) }, hadDrive = !!links.drive;
     for (const k of ['drive', 'ia']) { const u = data.liens?.[k]; if (typeof u === 'string' && /^https:\/\/\S+$/i.test(u)) links[k] = u; }
-    store.set(ANNU_ID, { kind: 'annuaire', custom: true, entries, links });
+    store.set(ANNU_ID, { kind: 'annuaire', replace: true, entries, links });
     let extra = '';
     if (data.pdf?.base64 && data.pdf.base64.length < PDF_MAX * 1.4) {   /* fiche PDF jointe au fichier */
         store.set(ANNU_PDF_ID, { kind: 'pdf', name: String(data.pdf.nom || data.pdf.name || 'fiche.pdf'), data: data.pdf.base64, size: Math.round(data.pdf.base64.length * .75), at: Date.now() });
@@ -2998,7 +3005,7 @@ document.addEventListener('click', e => {
             case 'annu-pdf': if (annuPdf?.data) openPdf(); else if (annuDefault?.pdf) window.open(annuDefault.pdf, '_blank', 'noopener'); else $('#annu-file').click(); return;
             case 'annu-ed': openNum({ mode: 'entry', id }); return;
             case 'annu-del': delNum(id); return;
-            case 'annu-star': { const e = annuMap()[id]; if (e) { ensureAnnu(); store.update(ANNU_ID, { [`entries.${id}.fav`]: !e.fav }); } return; }
+            case 'annu-star': { const e = annuMap()[id]; if (e) store.merge(ANNU_ID, { kind: 'annuaire', entries: { [id]: { ...e, fav: !e.fav } } }); return; }
             case 'link': {
                 const url = annuLink(a.dataset.link);
                 if (url && !$('#dlg-annu').classList.contains('editing')) window.open(url, '_blank', 'noopener');
