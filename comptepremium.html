@@ -4749,7 +4749,24 @@ function displayUserStatus() {
         const hasPaymentIssue = !wasFixed
             && ['past_due', 'unpaid', 'incomplete'].includes(userData.subscriptionStatus);
 
-        if (hasPaymentIssue) {
+        if (hasPaymentIssue && userData.subscriptionStatus === 'incomplete') {
+            /* Premier paiement jamais abouti (validation bancaire refusée ou
+               abandonnée) : rien n'a été prélevé, il n'y a pas de moyen de
+               paiement à « mettre à jour ». « Souscrire » (Mensuel) renvoie
+               vers ce même paiement (cf. createCheckoutSession). */
+            if (statusCard) statusCard.classList.add('is-grace');
+            badgeHTML = '<span class="status-badge status-grace"><i class="fas fa-triangle-exclamation"></i> Paiement non abouti</span>';
+            infoHTML = `
+                <div class="info-row">
+                    <span class="info-label">Votre statut :</span>
+                    <span class="info-value">Paiement non abouti</span>
+                </div>
+                <div class="info-note">
+                    <i class="fas fa-circle-info"></i>
+                    Votre paiement n'a pas abouti (la validation par votre banque n'a pas été terminée) : rien n'a été prélevé. Cliquez sur « Souscrire » dans la formule Mensuel pour reprendre le paiement, avec la même carte ou une autre.
+                </div>
+            `;
+        } else if (hasPaymentIssue) {
             if (statusCard) statusCard.classList.add('is-grace');
             badgeHTML = '<span class="status-badge status-grace"><i class="fas fa-triangle-exclamation"></i> Problème de paiement</span>';
             infoHTML = `

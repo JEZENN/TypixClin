@@ -271,6 +271,7 @@ a { color:var(--blue); text-decoration:none; }
 .badge-premium { background:rgba(245,158,11,0.15); color:var(--amber); border:1px solid rgba(245,158,11,0.3); }
 .badge-grace { background:rgba(139,92,246,0.15); color:var(--purple); border:1px solid rgba(139,92,246,0.3); }
 .badge-free { background:rgba(122,144,180,0.1); color:var(--text-muted); border:1px solid rgba(122,144,180,0.2); }
+.badge-trial { background:rgba(59,130,246,0.12); color:var(--blue); border:1px solid rgba(59,130,246,0.28); white-space:nowrap; }
 .badge-active { background:rgba(16,185,129,0.12); color:var(--green); border:1px solid rgba(16,185,129,0.25); }
 .badge-cancelled { background:rgba(239,68,68,0.12); color:var(--red); border:1px solid rgba(239,68,68,0.25); }
 .badge-expired { background:rgba(122,144,180,0.1); color:var(--text-muted); border:1px solid rgba(122,144,180,0.2); }
@@ -677,7 +678,8 @@ a { color:var(--blue); text-decoration:none; }
                         <option value="">Tous les plans</option>
                         <option value="premium">Premium</option>
                         <option value="grace">Période de grâce</option>
-                        <option value="free">Gratuit</option>
+                        <option value="trial">Essai gratuit</option>
+                        <option value="none">Sans accès</option>
                     </select>
                     <select class="filter-select" id="users-status-filter" onchange="filterUsers()">
                         <option value="">Tous les statuts</option>
@@ -721,7 +723,8 @@ a { color:var(--blue); text-decoration:none; }
                         <option value="">Tous</option>
                         <option value="premium">Premium</option>
                         <option value="grace">Période de grâce</option>
-                        <option value="free">Gratuit</option>
+                        <option value="trial">Essai gratuit</option>
+                        <option value="none">Sans accès</option>
                     </select>
                 </div>
                 <div class="table-container">
@@ -1198,13 +1201,46 @@ function tpxIsOfferedWithIgnoredEnd(u) {
 }
 // TPX-SUBSCRIPTION-HELPERS-END
 
+/* Accès RÉEL du compte, même calcul que hasActiveAccess() (règles Firestore) et
+   tpx-billing.js : le drapeau isPremium seul ne suffit pas (formule fixe échue,
+   abonnement résilié encore payé, essai gratuit de 30 jours...).
+   'sub' = formule / abonnement / accès offert en cours ; 'trial' = essai gratuit ;
+   'none' = aucun accès. Garder TPX_ADMIN_TRIAL aligné sur TPX_BILLING (tpx-billing.js). */
+const TPX_ADMIN_TRIAL = { CUTOFF: '2026-08-28T22:00:00.000Z', LEGACY_END: '2026-10-26T22:59:59.000Z', DAYS: 30 };
+function tpxAdminAccess(u) {
+    const now = Date.now();
+    const end = _toMsVal(u.subscriptionEndDate);
+    if (TPX_FIXED_PLAN_TYPES.indexOf(u.premiumType) !== -1) {
+        if (end > now) return { kind: 'sub', end };
+    } else if (u.subscriptionStatus === 'active') {
+        return { kind: 'sub', end: null };
+    } else if ((u.subscriptionStatus === 'canceled' || u.subscriptionStatus === 'trialing') && end > now) {
+        return { kind: 'sub', end };
+    }
+    const created = _toMsVal(u.accountCreatedAt) || _toMsVal(u.createdAt);
+    const trialEnd = (!created || created < Date.parse(TPX_ADMIN_TRIAL.CUTOFF))
+        ? Date.parse(TPX_ADMIN_TRIAL.LEGACY_END)
+        : created + TPX_ADMIN_TRIAL.DAYS * 86400000;
+    if (trialEnd > now) return { kind: 'trial', end: trialEnd };
+    return { kind: 'none' };
+}
+
+/* 'premium' | 'grace' | 'trial' | 'none' */
+function tpxAdminPlanKind(u) {
+    const a = tpxAdminAccess(u);
+    if (a.kind === 'sub') return u.premiumType === 'grace_period' ? 'grace' : 'premium';
+    return a.kind;
+}
+
 function getPlanLabel(user) {
-    if (user.isPremium) {
+    const a = tpxAdminAccess(user);
+    if (a.kind === 'sub') {
         if (user.premiumType === 'grace_period') return { label:'Grâce', cls:'badge-grace' };
         if (user.premiumType === 'manual') return { label:'Premium Offert', cls:'badge-premium' };
         return { label:'Premium', cls:'badge-premium' };
     }
-    return { label:'Gratuit', cls:'badge-free' };
+    if (a.kind === 'trial') return { label:'Essai jusqu’au ' + new Date(a.end).toLocaleDateString('fr-FR', { day:'2-digit', month:'2-digit' }), cls:'badge-trial' };
+    return { label:'Sans accès', cls:'badge-free' };
 }
 
 function getStatusBadge(user) {
@@ -1216,6 +1252,8 @@ function getStatusBadge(user) {
     if (s === 'expired') return '<span class="badge badge-expired">Expiré</span>';
     if (s === 'trialing') return '<span class="badge badge-free">Essai</span>';
     if (s === 'past_due' || s === 'unpaid') return '<span class="badge badge-expired">Impayé</span>';
+    if (s === 'incomplete') return '<span class="badge badge-cancelled">Paiement inachevé</span>';
+    if (s === 'incomplete_expired') return '<span class="badge badge-expired">Paiement abandonné</span>';
     return `<span class="badge badge-free">${s}</span>`;
 }
 
@@ -1326,8 +1364,8 @@ function updateUserStats() {
     document.getElementById('nav-badge-users').textContent = allUsers.length;
     document.getElementById('stat-total-users').textContent = allUsers.length;
     // Uniquement les vrais premium (pas grace_period)
-    const premiumCount = allUsers.filter(u => u.isPremium && u.premiumType !== 'grace_period').length;
-    const graceCount = allUsers.filter(u => u.premiumType === 'grace_period').length;
+    const premiumCount = allUsers.filter(u => tpxAdminPlanKind(u) === 'premium').length;
+    const graceCount = allUsers.filter(u => tpxAdminPlanKind(u) === 'grace').length;
     document.getElementById('stat-premium-count').textContent = premiumCount;
     document.getElementById('stat-premium-sub').innerHTML =
         `dont <span id="stat-premium-count">${premiumCount}</span> premium · ${graceCount} en grâce`;
@@ -1477,9 +1515,11 @@ function _toMsVal(v) {
     return new Date(v).getTime() || 0;
 }
 function planRank(u) {
-    if (u.isPremium && u.premiumType !== 'grace_period') return 3; // premium payant/manuel
-    if (u.premiumType === 'grace_period') return 2;                // grâce
-    return 1;                                                      // gratuit
+    const k = tpxAdminPlanKind(u);
+    if (k === 'premium') return 4; // premium payant/offert
+    if (k === 'grace') return 3;   // grâce
+    if (k === 'trial') return 2;   // essai gratuit en cours
+    return 1;                      // sans accès
 }
 function userSortValue(u, field) {
     switch (field) {
@@ -1714,16 +1754,18 @@ function renderRecentUsers(users) {
 function renderSubsSummary(users) {
     const el = document.getElementById('subs-summary');
     const total = users.length;
-    const premium = users.filter(u => u.isPremium && u.premiumType !== 'grace_period').length;
-    const grace = users.filter(u => u.premiumType === 'grace_period').length;
-    const free = users.filter(u => !u.isPremium).length;
+    const premium = users.filter(u => tpxAdminPlanKind(u) === 'premium').length;
+    const grace = users.filter(u => tpxAdminPlanKind(u) === 'grace').length;
+    const trial = users.filter(u => tpxAdminPlanKind(u) === 'trial').length;
+    const free = users.filter(u => tpxAdminPlanKind(u) === 'none').length;
     const cancelled = users.filter(u => u.subscriptionStatus === 'cancelled').length;
 
     el.innerHTML = `
         <div style="display:flex;flex-direction:column;gap:0.75rem">
             ${summaryRow('fas fa-crown', 'Premium payant', premium, 'var(--amber)')}
             ${summaryRow('fas fa-gift', 'Période de grâce', grace, 'var(--purple)')}
-            ${summaryRow('fas fa-user', 'Gratuit', free, 'var(--text-muted)')}
+            ${summaryRow('fas fa-hourglass-half', 'Essai gratuit en cours', trial, 'var(--blue)')}
+            ${summaryRow('fas fa-user', 'Sans accès', free, 'var(--text-muted)')}
             ${summaryRow('fas fa-ban', 'Abonnement annulé', cancelled, 'var(--red)')}
         </div>
         <div style="margin-top:1.25rem;padding-top:1rem;border-top:1px solid var(--border);font-size:0.8rem;color:var(--text-muted)">
@@ -1751,9 +1793,7 @@ window.filterUsers = function() {
             (u.email||'').toLowerCase().includes(search) ||
             u.uid.toLowerCase().includes(search);
         const matchPlan = !plan ||
-            (plan === 'premium' && u.isPremium && u.premiumType !== 'grace_period') ||
-            (plan === 'grace' && u.premiumType === 'grace_period') ||
-            (plan === 'free' && !u.isPremium);
+            (plan === 'free' ? tpxAdminPlanKind(u) !== 'premium' && tpxAdminPlanKind(u) !== 'grace' : tpxAdminPlanKind(u) === plan);
         const matchStatus = !status || u.subscriptionStatus === status;
         return matchSearch && matchPlan && matchStatus;
     });
@@ -1766,9 +1806,7 @@ window.filterSubs = function() {
     const filtered = allUsers.filter(u => {
         const matchSearch = !search || (u.displayName||'').toLowerCase().includes(search) || (u.email||'').toLowerCase().includes(search);
         const matchPlan = !plan ||
-            (plan === 'premium' && u.isPremium && u.premiumType !== 'grace_period') ||
-            (plan === 'grace' && u.premiumType === 'grace_period') ||
-            (plan === 'free' && !u.isPremium);
+            (plan === 'free' ? tpxAdminPlanKind(u) !== 'premium' && tpxAdminPlanKind(u) !== 'grace' : tpxAdminPlanKind(u) === plan);
         return matchSearch && matchPlan;
     });
     renderSubsTable(filtered);
