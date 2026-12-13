@@ -27343,7 +27343,7 @@ window.tpxRetirerSquelette = function (html) { return String(html == null ? '' :
                         <button type="button" class="rstation-chip" data-prio="anciennete" onclick="rsSetPriority('self','anciennete')"><i class="fas fa-clock-rotate-left"></i> Pas vu depuis longtemps</button>
                         <button type="button" class="rstation-chip active" data-prio="indifferent" onclick="rsSetPriority('self','indifferent')"><i class="fas fa-shuffle"></i> Indifférent</button>
                     </div>
-                    <p class="rstation-hint">Les stations jamais faites ou le moins faites sont toujours prioritaires. Le critère choisi augmente ensuite la probabilité de tomber sur ces stations lors du tirage.</p>
+                    <p class="rstation-hint">Les stations jamais faites ou peu faites sont favorisées, et celles déjà prévues aujourd’hui sont écartées. Le critère choisi rend nettement plus probables les stations à faible confiance ou pas vues depuis longtemps.</p>
                 </div>
 
                 <div id="rs-self-results-zone" style="display:none;">
@@ -37694,25 +37694,39 @@ window._setFriendStationPrefs = function () {};
 /* Nouveau format de préférences persistées */
 window._setRStationPrefs = function (p) {
     if (!p || typeof p !== 'object') return;
+    if (_rsPrefsTimer || Date.now() - _rsPrefsLocalAt < 4000) return;   // changement local en cours : il fait foi
+    var PRIOS = ['confiance', 'anciennete', 'indifferent'];
+    function specsValides(a) {
+        if (!Array.isArray(a)) return null;
+        var ok = (typeof ECOS_SPEC_FILTER_LIST !== 'undefined') ? ECOS_SPEC_FILTER_LIST.map(function (x) { return x.id; }) : null;
+        return a.filter(function (x, i) { return typeof x === 'string' && (!ok || ok.indexOf(x) >= 0) && a.indexOf(x) === i; }).slice(0, RSTATION_MAX_SPECS);
+    }
     try {
-        if (p.self) {
-            if (p.self.priority) rstationState.self.priority = p.self.priority;
-            if (typeof p.self.count === 'number') rstationState.self.count = Math.min(10, Math.max(1, p.self.count));
-        }
-        if (p.friend) {
-            if (p.friend.priority) rstationState.friend.priority = p.friend.priority;
-            if (typeof p.friend.count === 'number') rstationState.friend.count = Math.min(10, Math.max(1, p.friend.count));
-            if (typeof p.friend.prioritizeFairePasser === 'boolean') rstationState.friend.prioritizeFairePasser = p.friend.prioritizeFairePasser;
-        }
-        rstationState.self.ps = Math.min(rstationState.self.ps, rstationState.self.count);
-        rstationState.friend.ps = Math.min(rstationState.friend.ps, rstationState.friend.count);
+        ['self', 'friend'].forEach(function (k) {
+            var src = p[k], st = rstationState[k];
+            if (!src || typeof src !== 'object') return;
+            if (PRIOS.indexOf(src.priority) >= 0) st.priority = src.priority;
+            if (typeof src.count === 'number') st.count = Math.min(10, Math.max(1, Math.round(src.count)));
+            if (typeof src.ps === 'number') st.ps = Math.round(src.ps);
+            var sp = specsValides(src.specs); if (sp) st.specs = sp;
+            if (k === 'friend' && typeof src.prioritizeFairePasser === 'boolean') st.prioritizeFairePasser = src.prioritizeFairePasser;
+            st.ps = Math.max(0, Math.min(st.ps, st.count));
+        });
+        var ov = document.getElementById('fstation-overlay');
+        if (ov && ov.classList.contains('active')) ['self', 'friend'].forEach(function (k) { rsBuildSpecMenu(k); rsUpdateSpecTrigger(k); rsUpdateCounts(k); rsUpdatePriorityChips(k); });
     } catch (e) {}
 };
+var _rsPrefsLocalAt = 0, _rsPrefsTimer = null;
 function rsPersistPrefs() {
+    _rsPrefsLocalAt = Date.now();
+    if (_rsPrefsTimer) clearTimeout(_rsPrefsTimer);
+    _rsPrefsTimer = setTimeout(function () { _rsPrefsTimer = null; _rsPrefsLocalAt = Date.now(); rsPersistPrefsNow(); }, 600);
+}
+function rsPersistPrefsNow() {
     if (!window._saveUserSettings) return;
     window._saveUserSettings({ ecosRStationPrefs: {
-        self:   { priority: rstationState.self.priority,   count: rstationState.self.count },
-        friend: { priority: rstationState.friend.priority, count: rstationState.friend.count, prioritizeFairePasser: rstationState.friend.prioritizeFairePasser }
+        self:   { priority: rstationState.self.priority,   count: rstationState.self.count,   ps: rstationState.self.ps,   specs: rstationState.self.specs.slice() },
+        friend: { priority: rstationState.friend.priority, count: rstationState.friend.count, ps: rstationState.friend.ps, specs: rstationState.friend.specs.slice(), prioritizeFairePasser: rstationState.friend.prioritizeFairePasser }
     }});
 }
 
@@ -37868,50 +37882,51 @@ function rsInTodo(sddId) {
 /* Met à jour les boutons "envoyer à la To-do" / pastille épinglée de chaque carte d'un conteneur */
 function rsSyncCardTodoButtons(list, test) {
     if (!list) return;
+    var _t = test || rsTestPrevu(), _j = rsJour();
+    var tipIn = _j ? 'Déjà dans vos tâches d’aujourd’hui' : 'D\u00e9j\u00e0 dans la To-do';
+    var tipAdd = _j ? 'Ajouter à aujourd’hui' : 'Envoyer \u00e0 la To-do';
     list.querySelectorAll('.rstation-card').forEach(function (card) {
         var sddId = card.getAttribute('data-sdd');
         var mode = card.getAttribute('data-mode') || '';
         var side = card.querySelector('.rstation-card-side');
         if (!side) return;
-        var inTodo = (test || rsInTodo)(sddId);
+        var inTodo = _t(sddId);
         var pin = side.querySelector('.added-to-checklist-badge');
         var btn = side.querySelector('.rstation-todo-btn');
         if (inTodo && !pin && btn) {
+            if (btn.style.pointerEvents === 'none') return;   // animation de confirmation en cours
             var badge = document.createElement('span');
             badge.className = 'added-to-checklist-badge';
-            badge.setAttribute('data-tooltip', 'D\u00e9j\u00e0 dans la To-do');
+            badge.setAttribute('data-tooltip', tipIn);
             badge.innerHTML = '<i class="fas fa-thumbtack"></i>';
             btn.parentNode.replaceChild(badge, btn);
         } else if (!inTodo && pin) {
             var nb = document.createElement('button');
             nb.className = 'rstation-todo-btn';
-            nb.setAttribute('data-tooltip', 'Envoyer \u00e0 la To-do');
+            nb.setAttribute('data-tooltip', tipAdd);
             nb.setAttribute('onclick', "rsAddCardToTodo(this,'" + sddId + "','" + mode + "')");
             nb.innerHTML = '<i class="fas fa-arrow-right" style="pointer-events:none;"></i>';
             pin.parentNode.replaceChild(nb, pin);
-        }
+        } else if (pin) pin.setAttribute('data-tooltip', tipIn);
+        else if (btn) btn.setAttribute('data-tooltip', tipAdd);
     });
 }
 window.rsSyncCardTodoButtons = rsSyncCardTodoButtons;
 function rsSyncSelfTodoState() {
     var list = document.getElementById('rs-self-results');
     if (!list) return;
-    var _jr = rsVersAujourdhui(null), _test = _jr ? rsDansAujourdhui : rsInTodo;
+    var _jr = rsJour(), _test = rsTestPrevu();
     rsSyncCardTodoButtons(list, _test);
-    if (_jr) {
-        list.querySelectorAll('.rstation-todo-btn').forEach(function (b) { b.setAttribute('data-tooltip', 'Ajouter à aujourd’hui'); });
-        list.querySelectorAll('.added-to-checklist-badge').forEach(function (b) { b.setAttribute('data-tooltip', 'Déjà dans vos tâches d’aujourd’hui'); });
-    }
     var allBtn = document.getElementById('rs-self-all-todo');
     if (allBtn && _rstationLastSelf.length) {
         var allIn = _rstationLastSelf.every(function (x) { return _test(x.sddId); });
         if (allIn && !allBtn.classList.contains('done')) {
             if (!allBtn.style.width) allBtn.style.width = allBtn.offsetWidth + 'px';
             allBtn.classList.add('done'); allBtn.disabled = true;
-            allBtn.innerHTML = '<i class="fas fa-check"></i> ' + (_jr ? 'Ajoutées à aujourd’hui' : 'Stations ajoutées');
+            allBtn.innerHTML = rsLibAjout('group', true);
         } else if (!allIn && (allBtn.classList.contains('done') || allBtn.disabled)) {
             allBtn.classList.remove('done'); allBtn.disabled = false; allBtn.style.width = '';
-            allBtn.innerHTML = '<i class="fas fa-arrow-right"></i> ' + (_jr ? 'Tout ajouter à aujourd’hui' : 'Tout ajouter à la To-do');
+            allBtn.innerHTML = rsLibAjout('group', false);
         }
     }
 }
@@ -37945,19 +37960,18 @@ function rsSyncSelfStats() {
 window.rsSyncSelfStats = rsSyncSelfStats;
 /* Toutes les stations d'une mission sont-elles déjà dans la To-do ? */
 function rsStationsAllInTodo(stations) {
-    return (stations || []).length > 0 && stations.every(function (st) { return rsInTodo(st.sddId); });
+    var t = rsTestPrevu();
+    return (stations || []).length > 0 && stations.every(function (st) { return t(st.sddId); });
 }
 /* Applique/retire l'état vert "Stations ajoutées" sur un bouton de groupe/mission */
 function rsApplyDoneState(btn, done, kind) {
     if (!btn) return;
     if (done && !btn.classList.contains('done')) {
         btn.classList.add('done');
-        btn.innerHTML = '<i class="fas fa-check"></i> Stations ajoutées';
+        btn.innerHTML = rsLibAjout(kind, true);
     } else if (!done && btn.classList.contains('done')) {
         btn.classList.remove('done');
-        btn.innerHTML = (kind === 'anon')
-            ? '<i class="fas fa-arrow-right"></i> Ma To-do'
-            : '<i class="fas fa-arrow-right"></i> Tout ajouter à la To-do';
+        btn.innerHTML = rsLibAjout(kind, false);
     }
 }
 /* Réconcilie les boutons des onglets "Reçues" et "Envoyer à un ami" avec la To-do */
@@ -37974,15 +37988,15 @@ function rsSyncGroupButtons() {
     });
 }
 window.rsSyncGroupButtons = rsSyncGroupButtons;
-function rsSyncAllTodoState() { rsSyncSelfTodoState(); rsSyncSelfStats(); rsSyncGroupButtons(); rsSyncCardTodoButtons(document.getElementById('fstation-received-list')); }
+function rsSyncAllTodoState() { rsSyncSelfTodoState(); rsSyncSelfStats(); rsSyncGroupButtons(); rsSyncCardTodoButtons(document.getElementById('fstation-received-list'), rsTestPrevu()); }
 /* Texte explicatif sous les onglets */
 function rsUpdateTabDesc(tab) {
     var el = document.getElementById('rstation-tab-desc');
     if (!el) return;
     var txt = {
-        self: 'Générez des stations selon vos filtres, puis ajoutez-les à votre To-do en un clic.',
+        self: rsJour() ? 'Générez des stations selon vos filtres, puis ajoutez-les à vos tâches d’aujourd’hui en un clic.' : 'Générez des stations selon vos filtres, puis ajoutez-les à votre To-do en un clic.',
         friend: 'Envoyez à un ami une sélection personnalisée, sans vous spoiler les stations.',
-        received: 'Retrouvez les sélections reçues de vos amis et ajoutez-les à votre To-do.'
+        received: rsJour() ? 'Retrouvez les stations que vos amis vous demandent de leur faire passer, et ajoutez-les à vos tâches d’aujourd’hui.' : 'Retrouvez les stations que vos amis vous demandent de leur faire passer, et ajoutez-les à votre To-do.'
     }[tab] || '';
     el.textContent = txt;
     el.classList.remove('rs-desc-anim'); void el.offsetWidth; el.classList.add('rs-desc-anim');
@@ -37994,8 +38008,20 @@ function rsGetSeenReceivedMissionIds() {
 }
 function rsMarkReceivedMissionsSeen() {
     var received = (window._getReceivedMissions && window._getReceivedMissions()) || [];
-    try { localStorage.setItem('ecos_seen_received_missions', JSON.stringify(received.map(function (m) { return m.id; }))); } catch (e) {}
+    var ids = received.map(function (m) { return m.id; });
+    var avant = rsGetSeenReceivedMissionIds();
+    try { localStorage.setItem('ecos_seen_received_missions', JSON.stringify(ids)); } catch (e) {}
+    var change = ids.length !== avant.length || ids.some(function (id) { return avant.indexOf(id) < 0; });
+    if (change && window._saveUserSettings) window._saveUserSettings({ ecosSeenMissions: ids.slice(0, 100) });
 }
+/* ids « vus » venus d'un autre appareil */
+window._setSeenMissions = function (ids) {
+    if (!Array.isArray(ids)) return;
+    var cur = rsGetSeenReceivedMissionIds();
+    ids.forEach(function (id) { if (typeof id === 'string' && cur.indexOf(id) < 0) cur.push(id); });
+    try { localStorage.setItem('ecos_seen_received_missions', JSON.stringify(cur.slice(-200))); } catch (e) {}
+    updateFriendStationLauncherBadge();
+};
 window.rsMarkReceivedMissionsSeen = rsMarkReceivedMissionsSeen;
 var _rsTodoSyncInterval = null;
 function rsStartTodoSync() {
@@ -38009,7 +38035,7 @@ function rsStopTodoSync() {
 function rsClearSpecs(e, p) {
     if (e) e.stopPropagation();
     rstationState[p].specs = [];
-    rsBuildSpecMenu(p); rsUpdateSpecTrigger(p);
+    rsBuildSpecMenu(p); rsUpdateSpecTrigger(p); rsPersistPrefs();
 }
 document.addEventListener('click', function (e) {
     document.querySelectorAll('.rstation-spec.open').forEach(function (dd) {
@@ -38055,7 +38081,7 @@ function rsBuildSpecMenu(p) {
                 if (i > -1) st.specs.splice(i, 1);
                 else if (st.specs.length < RSTATION_MAX_SPECS) st.specs.push(v);
             }
-            rsBuildSpecMenu(p); rsUpdateSpecTrigger(p);
+            rsBuildSpecMenu(p); rsUpdateSpecTrigger(p); rsPersistPrefs();
             if (st.specs.length >= RSTATION_MAX_SPECS) rsCloseSpecMenu(null, p);
         });
     });
@@ -38085,7 +38111,7 @@ function rsUpdateSpecTrigger(p) {
         chip.addEventListener('click', function (ev) {
             ev.stopPropagation();
             var i = rstationState[p].specs.indexOf(spId);
-            if (i > -1) { rstationState[p].specs.splice(i, 1); rsBuildSpecMenu(p); rsUpdateSpecTrigger(p); }
+            if (i > -1) { rstationState[p].specs.splice(i, 1); rsBuildSpecMenu(p); rsUpdateSpecTrigger(p); rsPersistPrefs(); }
         });
         content.appendChild(chip);
     });
@@ -38097,9 +38123,11 @@ function rsChangeCount(p, delta) {
     var old = st.count;
     st.count = Math.min(10, Math.max(1, st.count + delta));
     if (st.count !== old) {
-        // conserver la proportion PS approximativement, clampée
-        st.ps = Math.min(st.ps, st.count);
-        if (delta > 0 && st.ps < st.count && (st.count - st.ps) > st.ps) st.ps++; // répartition équilibrée à la hausse
+        // garder une répartition équilibrée : on complète le côté le plus petit, on retire du plus grand
+        var sansOld = old - st.ps;
+        if (delta > 0) { if (st.ps < sansOld) st.ps++; }
+        else if (st.ps >= sansOld && st.ps > 0) st.ps--;
+        st.ps = Math.max(0, Math.min(st.ps, st.count));
     }
     rsUpdateCounts(p);
     rsPersistPrefs();
@@ -38133,6 +38161,7 @@ function rsChangePS(p, delta) {
     var st = rstationState[p];
     st.ps = Math.min(st.count, Math.max(0, st.ps + delta));
     rsUpdateCounts(p);
+    rsPersistPrefs();
 }
 function rsUpdateCounts(p) {
     var st = rstationState[p];
@@ -38212,72 +38241,70 @@ function rsSelectFriend(uid) {
 }
 
 /* ───────── Tirage aléatoire pondéré ─────────
-   Principe : les stations jamais faites / le moins faites passent en premier
-   (groupes par nombre total de passages, croissant). Au sein des groupes,
-   tirage aléatoire pondéré par le critère choisi (confiance basse, ancienneté
-   de révision, ou indifférent) et éventuellement par le nombre de "fait passer". */
+   Chaque station reçoit un poids : nouveauté (jamais faite > peu faite > très
+   faite, sans exclusivité) × critère choisi (confiance basse, ancienneté de
+   révision, ou indifférent) × historique « fait passer » de l'ami si demandé.
+   Les stations déjà prévues aujourd'hui ne sortent qu'en dernier recours.
+   Avec une répartition PS/PSS – Sans PS, chaque groupe est tiré séparément :
+   les procédures (toujours faites sans PS) ne prennent jamais une place PS/PSS. */
 function rstationPick(opts) {
     var pool = (typeof ECOS_SDD_DATA !== 'undefined') ? ECOS_SDD_DATA.slice() : [];
     if (opts.specs && opts.specs.length) {
         pool = pool.filter(function (s) { return (s.specialties || []).some(function (sp) { return opts.specs.includes(sp); }); });
     }
     if (!pool.length) return [];
-    // sddsData = données de révision de l'EXPÉDITEUR (celui qui révise)
-    // fpData   = données du DESTINATAIRE, utilisées uniquement pour éviter les stations qu'il a déjà fait passer
+    // sddsData = données de révision de celui qui révise ; fpData = données de l'ami (stations qu'il a déjà fait passer)
     var sdds = opts.sddsData || {};
     var fpData = opts.fpData || sdds;
+    var exclure = (typeof opts.exclude === 'function') ? opts.exclude : null;
     var items = pool.map(function (sdd) {
-        var st = sdds[sdd.id] || ecosDefaultSDD();                  // besoin de révision de l'expéditeur
-        var fpSt = fpData[sdd.id] || ecosDefaultSDD();              // historique "fait passer" du destinataire
-        var done = (st.psPssCount || 0) + (st.sansPsCount || 0);    // nb de passages de l'expéditeur (les moins faites d'abord)
-        var w = 1;
+        var st = sdds[sdd.id] || ecosDefaultSDD();
+        var fpSt = fpData[sdd.id] || ecosDefaultSDD();
+        var done = (st.psPssCount || 0) + (st.sansPsCount || 0);
+        var w = done === 0 ? 1.5 : 1 / Math.sqrt(done);                       // jamais faite ×1,5 ; 1 fois ×1 ; 4 fois ×0,5
         if (opts.priority === 'confiance') {
-            // ── MISSION CORRECTIVE ECOS, point 14 : même normalisation que
-            //    computePriorityScore — sur barème 10, (6-confidence) pouvait
-            //    devenir négatif ou nul, cassant le tirage pondéré. Math.max(1,…)
-            //    garantit un poids STRICTEMENT positif dans tous les cas. ──
-            var _conf5w = ecosConfidenceOn5(st.confidence);
-            w *= (_conf5w != null) ? Math.max(1, 6 - _conf5w) : 4;    // conf 1 → ×5 … conf 5 → ×1, jamais notée → ×4
+            var c5 = ecosConfidenceOn5(st.confidence);
+            w *= (c5 != null) ? Math.pow(Math.max(1, 6 - c5), 2) : 6;         // 1/5 → ×25 … 5/5 → ×1 ; jamais notée → ×6
         } else if (opts.priority === 'anciennete') {
             var d = ecosDaysSince(st.lastRevision);
-            w *= (d == null) ? 7 : (1 + Math.min(d, 90) / 15);       // jamais revue → ×7, sinon jusqu'à ×7 à 90 j
+            w *= (d == null) ? 9 : Math.pow(1 + Math.min(d, 90) / 15, 2);    // 3 j → ×1,4 ; 30 j → ×9 ; 90 j → ×49 ; jamais revue → ×9
         }
-        if (opts.prioritizeFairePasser) {
-            // évite fortement les stations que le DESTINATAIRE a déjà fait passer
-            w *= ((fpSt.fairePasserCount || 0) > 0) ? 0.05 : 1;
-        }
-        return { sdd: sdd, st: st, fpSt: fpSt, done: done, w: w };
+        if (opts.prioritizeFairePasser && (fpSt.fairePasserCount || 0) > 0) w *= 0.05;
+        var prevue = !!(exclure && exclure(sdd.id));
+        if (prevue) w *= 0.001;
+        return { sdd: sdd, st: st, fpSt: fpSt, done: done, w: w, prevue: prevue, proc: !!(sdd && sdd.contentType === 'procedure') };
     });
-    // groupes par nombre de passages, croissant (les moins faites en premier)
-    var groups = {};
-    items.forEach(function (x) { (groups[x.done] = groups[x.done] || []).push(x); });
-    var keys = Object.keys(groups).map(Number).sort(function (a, b) { return a - b; });
-    var chosen = [];
-    for (var k = 0; k < keys.length && chosen.length < opts.count; k++) {
-        var g = groups[keys[k]].slice();
-        while (g.length && chosen.length < opts.count) {
-            var tot = 0, i;
-            for (i = 0; i < g.length; i++) tot += g[i].w;
-            var r = Math.random() * tot, idx = g.length - 1;
-            for (i = 0; i < g.length; i++) { r -= g[i].w; if (r <= 0) { idx = i; break; } }
-            chosen.push(g.splice(idx, 1)[0]);
+    // stations déjà prévues : retirées s'il en reste assez d'autres, sinon gardées en dernier recours
+    var libres = items.filter(function (x) { return !x.prevue; });
+    if (libres.length >= opts.count) items = libres;
+    function tirer(cands, n, bonus) {
+        var out = [];
+        while (cands.length && out.length < n) {
+            var tot = 0, ws = cands.map(function (x) { var v = x.w * (bonus ? bonus(x) : 1); tot += v; return v; });
+            var r = Math.random() * tot, idx = cands.length - 1;
+            for (var i = 0; i < cands.length; i++) { r -= ws[i]; if (r <= 0) { idx = i; break; } }
+            out.push(cands.splice(idx, 1)[0]);
         }
+        return out;
     }
-    // attribution des modes PS/PSS vs Sans PS
-    var sansLeft = (typeof opts.sansCount === 'number') ? opts.sansCount : null;
-    if (sansLeft == null) {
-        // mode auto (1 station) : conseiller ce qui n'a jamais été fait
-        chosen.forEach(function (x) {
-            x.mode = ((x.st.sansPsCount || 0) === 0) ? 'sans_ps' : (((x.st.psPssCount || 0) === 0) ? 'ps_pss' : 'sans_ps');
-        });
+    var chosen;
+    if (typeof opts.sansCount === 'number') {
+        var nSans = Math.max(0, Math.min(opts.count, opts.sansCount)), nPs = opts.count - nSans;
+        // PS/PSS : hors procédures ; une station jamais faite avec PS est favorisée
+        var ps = tirer(items.filter(function (x) { return !x.proc; }), nPs, function (x) { return (x.st.psPssCount || 0) === 0 ? 2 : 1; });
+        ps.forEach(function (x) { x.mode = 'ps_pss'; });
+        // Sans PS (+ places PS non pourvues) ; une station jamais faite sans PS est favorisée
+        var sans = tirer(items.filter(function (x) { return ps.indexOf(x) < 0; }), nSans + (nPs - ps.length), function (x) { return (x.st.sansPsCount || 0) === 0 ? 2 : 1; });
+        sans.forEach(function (x) { x.mode = 'sans_ps'; });
+        chosen = ps.concat(sans);
+        for (var j = chosen.length - 1; j > 0; j--) { var m = Math.floor(Math.random() * (j + 1)); var t = chosen[j]; chosen[j] = chosen[m]; chosen[m] = t; }
     } else {
-        // donner "sans PS" en priorité à celles jamais faites sans PS
-        var order = chosen.slice().sort(function (a, b) { return (a.st.sansPsCount || 0) - (b.st.sansPsCount || 0); });
-        order.forEach(function (x) { if (sansLeft > 0) { x.mode = 'sans_ps'; sansLeft--; } });
-        chosen.forEach(function (x) { if (!x.mode) x.mode = 'ps_pss'; });
+        // 1 station : conseiller le mode jamais fait (procédure : toujours sans PS)
+        chosen = tirer(items.slice(), opts.count);
+        chosen.forEach(function (x) {
+            x.mode = x.proc ? 'sans_ps' : (((x.st.sansPsCount || 0) === 0) ? 'sans_ps' : (((x.st.psPssCount || 0) === 0) ? 'ps_pss' : 'sans_ps'));
+        });
     }
-    // Procédures : toujours générées en Sans PS, jamais en PS/PSS (exclues des quotas PS/PSS)
-    chosen.forEach(function (x) { if (x.sdd && x.sdd.contentType === 'procedure') x.mode = 'sans_ps'; });
     return chosen;
 }
 
@@ -38296,13 +38323,13 @@ function rstationCardHTML(sddId, options) {
     var delayCls = (days == null) ? 'conf-pill-none' : (days <= 3 ? 'delay-ok' : (days <= 7 ? 'delay-mid' : (days <= 14 ? 'delay-high' : 'delay-critical')));
     var dateTxt = st.lastRevision ? ecosFormatDate(st.lastRevision) : 'Jamais révisée';
 
-    var inTodo = !!(window.ecosData && (window.ecosData.checklistData || []).some(function (c) { return c.sddId === sddId; }));
+    var inTodo = rsTestPrevu()(sddId), _jr = rsJour();
     var todoBtn = inTodo
-        ? '<span class="added-to-checklist-badge" data-tooltip="Déjà dans la To-do"><i class="fas fa-thumbtack"></i></span>'
-        : '<button class="rstation-todo-btn" data-tooltip="Envoyer à la To-do" onclick="rsAddCardToTodo(this,\'' + sddId + '\',\'' + (options.mode || '') + '\')"><i class="fas fa-arrow-right" style="pointer-events:none;"></i></button>';
+        ? '<span class="added-to-checklist-badge" data-tooltip="' + (_jr ? 'Déjà dans vos tâches d’aujourd’hui' : 'Déjà dans la To-do') + '"><i class="fas fa-thumbtack"></i></span>'
+        : '<button class="rstation-todo-btn" data-tooltip="' + (_jr ? 'Ajouter à aujourd’hui' : 'Envoyer à la To-do') + '" onclick="rsAddCardToTodo(this,\'' + sddId + '\',\'' + (options.mode || '') + '\')"><i class="fas fa-arrow-right" style="pointer-events:none;"></i></button>';
 
-    var modeBadge = options.mode
-        ? '<span class="fstation-mode-badge ' + options.mode + '">' + (options.mode === 'sans_ps' ? 'Conseillé : Sans PS' : 'Conseillé : PS/PSS') + '</span>'
+    var modeBadge = (options.mode === 'sans_ps' || options.mode === 'ps_pss')
+        ? '<span class="fstation-mode-badge ' + options.mode + '">' + (options.modePrefix || 'Conseillé : ') + (options.mode === 'sans_ps' ? 'Sans PS' : 'PS/PSS') + '</span>'
         : '';
     var flags = options.flags
         ? '<div class="fstation-flags">' +
@@ -38351,7 +38378,8 @@ function rsGenerateSelf() {
             psCount: st.count > 1 ? st.ps : null,
             sansCount: st.count > 1 ? (st.count - st.ps) : null,
             priority: st.priority,
-            prioritizeFairePasser: false
+            prioritizeFairePasser: false,
+            exclude: function (id) { return rsTestPrevu()(id); }
         });
         _rstationLastSelf = picked.map(function (x) { return { sddId: x.sdd.id, mode: x.mode }; });
         var zone = document.getElementById('rs-self-results-zone');
@@ -38359,7 +38387,7 @@ function rsGenerateSelf() {
         var count = document.getElementById('rs-self-results-count');
         if (count) count.textContent = picked.length + (picked.length > 1 ? ' stations' : ' station');
         var _allBtn = document.getElementById('rs-self-all-todo');
-        if (_allBtn) { _allBtn.classList.remove('done'); _allBtn.disabled = false; _allBtn.style.width = ''; _allBtn.innerHTML = '<i class="fas fa-arrow-right"></i> Tout ajouter à aujourd’hui'; }
+        if (_allBtn) { _allBtn.classList.remove('done'); _allBtn.disabled = false; _allBtn.style.width = ''; _allBtn.innerHTML = rsLibAjout('group', false); }
         var _wasShown = !!(zone && zone.style.display !== 'none');
         rsZoneAnim(zone, true, function () {
             if (!list) return;
@@ -38377,14 +38405,48 @@ function rsGenerateSelf() {
         if (zone) setTimeout(function () { try { zone.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {} }, _wasShown ? 0 : 380);
     }, 650);
 }
-/* tirage « pour moi » : les stations tirées vont directement dans les tâches d'aujourd'hui du planning */
-function rsVersAujourdhui(btn) { return !!(window.tpxWk && typeof window.tpxWk.ajouterAujourdhui === 'function' && (!btn || (btn.closest && btn.closest('#rs-self-results-zone')))); }
+/* Les stations tirées, reçues ou envoyées vont dans les tâches d'aujourd'hui du planning (To-do si le planning est absent) */
+function rsJour() { return !!(window.tpxWk && typeof window.tpxWk.ajouterAujourdhui === 'function'); }
+function rsVersAujourdhui(btn) { return rsJour(); }
 function rsDansAujourdhui(sddId) { return (window.tpxWk && typeof window.tpxWk.dansAujourdhui === 'function') ? window.tpxWk.dansAujourdhui(sddId) : rsInTodo(sddId); }
+function rsTestPrevu() { return rsJour() ? rsDansAujourdhui : rsInTodo; }
+window.rsTestPrevu = rsTestPrevu;
+function rsSuffixeMode(mode, recu) {
+    if (mode !== 'sans_ps' && mode !== 'ps_pss') return '';
+    var m = mode === 'sans_ps' ? 'Sans PS' : 'PS/PSS';
+    return recu ? ' · à faire passer ' + m : ' · ' + m;
+}
+/* entries : [{ sddId, mode }] ; renvoie { n: ajoutées, plein: refusées faute de place, max, refus: accès non autorisé } */
+function rsAjouter(entries, recu) {
+    entries = (entries || []).filter(function (e) { return e && e.sddId; });
+    if (rsJour()) {
+        var info = { silencieux: true, suffixes: {} };
+        entries.forEach(function (e) { var sf = rsSuffixeMode(e.mode, recu); if (sf) info.suffixes[e.sddId] = sf; });
+        var n = window.tpxWk.ajouterAujourdhui(entries.map(function (e) { return e.sddId; }), info);
+        if (n < 0) return { n: 0, plein: 0, refus: true };
+        return { n: n, plein: info.plein || 0, max: info.max || 40 };
+    }
+    return { n: rsAddManyToTodo(entries), plein: 0 };
+}
+function rsAvisPlein(r) {
+    var p = r.plein;
+    rsNotify(p + (p > 1 ? ' stations n’ont' : ' station n’a') + ' pas pu être ajoutée' + (p > 1 ? 's' : '') + ' : aujourd’hui est complet (' + (r.max || 40) + ' entrées au maximum).', 'error');
+}
+function rsLibAjout(kind, done) {
+    var j = rsJour();
+    if (done) return '<i class="fas fa-check"></i> ' + (j ? 'Ajoutées à aujourd’hui' : 'Stations ajoutées');
+    if (kind === 'anon') return '<i class="fas fa-arrow-right"></i> ' + (j ? 'Aujourd’hui' : 'Ma To-do');
+    return '<i class="fas fa-arrow-right"></i> ' + (j ? 'Tout ajouter à aujourd’hui' : 'Tout ajouter à la To-do');
+}
 function rsAddCardToTodo(btn, sddId, mode) {
-    var _jour = rsVersAujourdhui(btn);
-    var added = _jour ? window.tpxWk.ajouterAujourdhui([sddId]) : rsAddManyToTodo([{ sddId: sddId, mode: mode || null }]);
-    if (added < 0) return;
-    if (!added) { rsNotify(_jour ? 'Cette SDD est déjà dans vos tâches d’aujourd’hui' : 'Cette SDD est déjà dans votre planning', 'info'); return; }
+    var recu = !!(btn && btn.closest && btn.closest('#fstation-received-list'));
+    var r = rsAjouter([{ sddId: sddId, mode: mode || null }], recu);
+    if (r.refus) return;
+    if (!r.n) {
+        if (r.plein) rsAvisPlein(r);
+        else rsNotify(rsJour() ? 'Cette SDD est déjà dans vos tâches d’aujourd’hui' : 'Cette SDD est déjà dans votre To-do', 'info');
+        return;
+    }
     if (btn && btn.parentNode) {
         _animateCheckThenPin(btn, function () {
             if (btn.parentNode) {
@@ -38395,26 +38457,14 @@ function rsAddCardToTodo(btn, sddId, mode) {
             }
         });
     }
+    rsSyncGroupButtons();
 }
 function rsAddAllSelfToTodo(btn) {
-    if (!_rstationLastSelf.length) { return; }
-    if (rsVersAujourdhui(btn)) { if (window.tpxWk.ajouterAujourdhui(_rstationLastSelf.map(function (x) { return x.sddId; })) < 0) return; }
-    else rsAddManyToTodo(_rstationLastSelf.map(function (x) { return { sddId: x.sddId, mode: x.mode }; }));
-    // Remplace les boutons To-do individuels par la pastille epinglee
-    var list = document.getElementById('rs-self-results');
-    if (list) list.querySelectorAll('.rstation-todo-btn').forEach(function (b) {
-        var badge = document.createElement('span');
-        badge.className = 'added-to-checklist-badge';
-        badge.innerHTML = '<i class="fas fa-thumbtack"></i>';
-        b.parentNode.replaceChild(badge, b);
-    });
-    // Confirmation verte sur le bouton (taille figee, aucune notification)
-    if (btn) {
-        if (!btn.style.width) btn.style.width = btn.offsetWidth + 'px';
-        btn.classList.add('done');
-        btn.disabled = true;
-        btn.innerHTML = '<i class="fas fa-check"></i> Ajoutées à aujourd’hui';
-    }
+    if (!_rstationLastSelf.length) return;
+    var r = rsAjouter(_rstationLastSelf);
+    if (r.refus) return;
+    if (r.plein) rsAvisPlein(r);
+    rsSyncSelfTodoState();   // pastilles et bouton d'après l'état réel
 }
 /* Supprime la liste de stations tiree ("Pour moi") */
 function rsClearSelfResults() {
@@ -38423,7 +38473,7 @@ function rsClearSelfResults() {
     var list = document.getElementById('rs-self-results');
     rsZoneAnim(zone, false, null, function () { if (list && !_rstationLastSelf.length) { list.innerHTML = ''; list.classList.remove('is-rolling'); } });
     var allBtn = document.getElementById('rs-self-all-todo');
-    if (allBtn) { allBtn.classList.remove('done'); allBtn.disabled = false; allBtn.style.width = ''; allBtn.innerHTML = '<i class="fas fa-arrow-right"></i> Tout ajouter à aujourd’hui'; }
+    if (allBtn) { allBtn.classList.remove('done'); allBtn.disabled = false; allBtn.style.width = ''; allBtn.innerHTML = rsLibAjout('group', false); }
 }
 window.rsClearSelfResults = rsClearSelfResults;
 function rsAddManyToTodo(entries) {
@@ -38551,8 +38601,8 @@ function renderSentMissions() {
     wrap.innerHTML = missions.map(function (m) {
         var n = (m.stations || []).length || '?';
         var anonBtn = rsStationsAllInTodo(m.stations)
-            ? '<button class="rstation-anon-btn done" onclick="rsMissionToTodoAnon(this,\'' + m.id + '\')"><i class="fas fa-check"></i> Stations ajoutées</button>'
-            : '<button class="rstation-anon-btn" data-tooltip="Ajoute ces stations à votre To-do (les noms y seront visibles)" onclick="rsMissionToTodoAnon(this,\'' + m.id + '\')"><i class="fas fa-arrow-right"></i> Ma To-do</button>';
+            ? '<button class="rstation-anon-btn done" onclick="rsMissionToTodoAnon(this,\'' + m.id + '\')">' + rsLibAjout('anon', true) + '</button>'
+            : '<button class="rstation-anon-btn" data-tooltip="' + (rsJour() ? 'Ajoute ces stations à vos tâches d’aujourd’hui (leurs noms y seront visibles)' : 'Ajoute ces stations à votre To-do (les noms y seront visibles)') + '" onclick="rsMissionToTodoAnon(this,\'' + m.id + '\')">' + rsLibAjout('anon', false) + '</button>';
         return '<div class="fstation-mission-card" data-mission="' + m.id + '">' +
             '<div class="fstation-mission-icon"><i class="fas fa-paper-plane"></i></div>' +
             '<div class="fstation-mission-info">' +
@@ -38568,7 +38618,9 @@ function rsMissionToTodoAnon(btn, missionId) {
     var missions = (window._getSentMissions && window._getSentMissions()) || [];
     var m = missions.find(function (x) { return x.id === missionId; });
     if (!m || !(m.stations || []).length) { rsNotify('Stations introuvables pour cette mission', 'error'); return; }
-    rsAddManyToTodo(m.stations.map(function (s) { return { sddId: s.sddId, mode: s.suggestedMode || null }; }));
+    var r = rsAjouter(m.stations.map(function (s) { return { sddId: s.sddId, mode: s.suggestedMode || null }; }));
+    if (r.refus) return;
+    if (r.plein) rsAvisPlein(r);
     rsSyncSelfTodoState();
     rsSyncGroupButtons();
 }
@@ -38583,19 +38635,20 @@ function renderReceivedMissions() {
         return;
     }
     wrap.innerHTML = missions.map(function (m) {
-        var initials = (m.fromName || '?').trim().split(/\s+/).map(function (x) { return x[0]; }).slice(0, 2).join('').toUpperCase();
+        var fromName = rsNomExpediteur(m);
+        var initials = (fromName || '?').trim().split(/\s+/).map(function (x) { return x[0]; }).slice(0, 2).join('').toUpperCase();
         var n = (m.stations || []).length;
         var cards = (m.stations || []).map(function (s) {
-            return rstationCardHTML(s.sddId, { mode: s.suggestedMode });
+            return rstationCardHTML(s.sddId, { mode: s.suggestedMode, modePrefix: 'À faire passer : ' });
         }).join('');
         var grpBtn = rsStationsAllInTodo(m.stations)
-            ? '<button class="rstation-all-todo-btn done" onclick="rsGroupToTodo(\'' + m.id + '\',this)"><i class="fas fa-check"></i> Stations ajoutées</button>'
-            : '<button class="rstation-all-todo-btn" onclick="rsGroupToTodo(\'' + m.id + '\',this)"><i class="fas fa-arrow-right"></i> Tout ajouter à la To-do</button>';
+            ? '<button class="rstation-all-todo-btn done" onclick="rsGroupToTodo(\'' + m.id + '\',this)">' + rsLibAjout('group', true) + '</button>'
+            : '<button class="rstation-all-todo-btn" onclick="rsGroupToTodo(\'' + m.id + '\',this)">' + rsLibAjout('group', false) + '</button>';
         return '<div class="rstation-group" data-mission="' + m.id + '">' +
             '<div class="rstation-group-head">' +
                 '<span class="rstation-group-avatar">' + escapeHtml(initials) + '</span>' +
                 '<div class="rstation-group-from">' +
-                    '<div class="rstation-group-name">De ' + escapeHtml(m.fromName || 'un ami') + '</div>' +
+                    '<div class="rstation-group-name">De ' + escapeHtml(fromName || 'un ami') + '</div>' +
                     '<div class="rstation-group-meta">' + ecosFormatDate(m.createdAtIso) + ' · ' + n + ' station' + (n > 1 ? 's' : '') + '</div>' +
                 '</div>' +
                 '<div class="rstation-group-actions">' +
@@ -38607,12 +38660,21 @@ function renderReceivedMissions() {
         '</div>';
     }).join('');
 }
+/* nom de l'expéditeur : celui de la sélection, sinon celui de la liste d'amis */
+function rsNomExpediteur(m) {
+    if (m && m.fromName) return m.fromName;
+    var friends = (window._getFriendsList && window._getFriendsList()) || [];
+    var f = m && m.fromUid ? friends.find(function (x) { return x.uid === m.fromUid; }) : null;
+    return f ? (f.displayName || ('Ami ' + (f.shortId || ''))) : '';
+}
 function rsGroupToTodo(missionId, btn) {
     var missions = (window._getReceivedMissions && window._getReceivedMissions()) || [];
     var m = missions.find(function (x) { return x.id === missionId; });
     if (!m) return;
-    rsAddManyToTodo((m.stations || []).map(function (s) { return { sddId: s.sddId, mode: s.suggestedMode || null }; }));
-    rsSyncCardTodoButtons(document.getElementById('fstation-received-list'));
+    var r = rsAjouter((m.stations || []).map(function (s) { return { sddId: s.sddId, mode: s.suggestedMode || null }; }), true);
+    if (r.refus) return;
+    if (r.plein) rsAvisPlein(r);
+    rsSyncCardTodoButtons(document.getElementById('fstation-received-list'), rsTestPrevu());
     rsSyncSelfTodoState();
     rsSyncGroupButtons();
 }
@@ -38632,7 +38694,7 @@ function rsDeleteSentMission(btn, missionId) {
         window._deleteSentMission(missionId).then(function () {
             
         }).catch(function () {
-            rsNotify('Suppression impossible (vérifiez les règles Firestore)', 'error');
+            rsNotify('Suppression impossible. Réessayez dans un instant.', 'error');
             btn.disabled = false;
             btn.classList.remove('confirm');
             btn.innerHTML = '<i class="fas fa-trash-alt"></i>';
@@ -38655,7 +38717,7 @@ function rsDeleteMission(btn, missionId) {
     if (window._deleteReceivedMission) {
         window._deleteReceivedMission(missionId).then(function () {
         }).catch(function () {
-            rsNotify('Suppression impossible (vérifiez les règles Firestore)', 'error');
+            rsNotify('Suppression impossible. Réessayez dans un instant.', 'error');
             btn.disabled = false;
             btn.classList.remove('confirm');
             btn.innerHTML = '<i class="fas fa-trash-alt"></i>';
@@ -43331,6 +43393,7 @@ function applyUserSettings(data) {
     if (data.ecosRStationPrefs && window._setRStationPrefs) {
         window._setRStationPrefs(data.ecosRStationPrefs);
     }
+    if (Array.isArray(data.ecosSeenMissions) && window._setSeenMissions) window._setSeenMissions(data.ecosSeenMissions);
     if (Array.isArray(data.ecosSpecialtyOrder)) {
         window._ecosSpecialtyOrderCache = data.ecosSpecialtyOrder;
         try { localStorage.setItem('ecos_specialty_order', JSON.stringify(data.ecosSpecialtyOrder)); } catch (e) {}
@@ -45713,15 +45776,18 @@ window._getReceiverECOSData = async function (toUid) {
     catch (e) { return null; }
 };
 
-window._deleteReceivedMission = async function (missionId) {
+/* Supprimer une sélection la masque seulement de son côté ; le document disparaît
+   quand l'expéditeur ET le destinataire l'ont supprimée. */
+async function _tpxMasquerMission(missionId, monStatut, statutAutre, liste) {
     if (!currentUser) throw new Error('not-auth');
-    await deleteDoc(doc(db, 'ecosFriendStationMissions', missionId));
-};
-
-window._deleteSentMission = async function (missionId) {
-    if (!currentUser) throw new Error('not-auth');
-    await deleteDoc(doc(db, 'ecosFriendStationMissions', missionId));
-};
+    const ref = doc(db, 'ecosFriendStationMissions', missionId);
+    const m = (liste || []).find(x => x.id === missionId);
+    if (m && m.status === statutAutre) { await deleteDoc(ref); return; }
+    try { await updateDoc(ref, { status: monStatut, updatedAt: serverTimestamp() }); }
+    catch (e) { await deleteDoc(ref); }
+}
+window._deleteReceivedMission = function (missionId) { return _tpxMasquerMission(missionId, 'hidden_receiver', 'hidden_sender', _receivedMissions); };
+window._deleteSentMission = function (missionId) { return _tpxMasquerMission(missionId, 'hidden_sender', 'hidden_receiver', _sentMissions); };
 
 function startMissionListeners(uid) {
     if (sentMissionsUnsub) sentMissionsUnsub();
@@ -45729,11 +45795,13 @@ function startMissionListeners(uid) {
     const toIso = ts => { try { return ts && ts.toDate ? ts.toDate().toISOString() : (ts || new Date().toISOString()); } catch (e) { return new Date().toISOString(); } };
     sentMissionsUnsub = onSnapshot(query(collection(db, 'ecosFriendStationMissions'), where('fromUid', '==', uid)), snap => {
         _sentMissions = snap.docs.map(d => { const x = d.data(); return { id: d.id, toName: x.toName, status: x.status, stations: x.stations || [], createdAtIso: toIso(x.createdAt) }; })
+            .filter(m => m.status !== 'hidden_sender')
             .sort((a, b) => b.createdAtIso.localeCompare(a.createdAtIso));
         if (window._onMissionsUpdated) window._onMissionsUpdated();
     }, e => console.warn('[Missions sent]', e));
     receivedMissionsUnsub = onSnapshot(query(collection(db, 'ecosFriendStationMissions'), where('toUid', '==', uid)), snap => {
-        _receivedMissions = snap.docs.map(d => { const x = d.data(); return { id: d.id, fromName: x.fromName, status: x.status, stations: x.stations || [], createdAtIso: toIso(x.createdAt) }; })
+        _receivedMissions = snap.docs.map(d => { const x = d.data(); return { id: d.id, fromUid: x.fromUid, fromName: x.fromName, status: x.status, stations: x.stations || [], createdAtIso: toIso(x.createdAt) }; })
+            .filter(m => m.status !== 'hidden_receiver')
             .sort((a, b) => b.createdAtIso.localeCompare(a.createdAtIso));
         if (window._onMissionsUpdated) window._onMissionsUpdated();
     }, e => console.warn('[Missions recv]', e));
@@ -68754,7 +68822,9 @@ html body .pdd-chip.pdd-spec-btn.tpx-pdd-open .pdd-spec-pill { background: #fff 
         }
     }
     /* tirage ECOS « pour moi » : stations ajoutées aux tâches d'aujourd'hui (« À faire »), sans doublon ; -1 = non autorisé */
-    function ajouterAujourdhui(ids) {
+    function ajouterAujourdhui(ids, info) {
+        info = (info && typeof info === 'object') ? info : {};
+        info.plein = 0; info.max = MAX_JOUR;
         ids = (ids || []).filter(Boolean); if (!ids.length) return 0;
         if (!A.autorise()) return -1;
         _cat = null; _specs = null;
@@ -68766,13 +68836,17 @@ html body .pdd-chip.pdd-spec-btn.tpx-pdd-open .pdd-spec-pill { background: #fff 
                 var x = infoLien(id); if (!x) return;
                 if (viv.some(function (e) { return e.k === x.k; }) || dst.some(function (e) { return e && !e.x && e.k === x.k; })) return;
                 if (viv.length + n >= MAX_JOUR) { plein++; return; }
-                var e = { id: nid(), t: A.titreLien(x), k: x.k, m: now };
+                var t = A.titreLien(x), suf = (info.suffixes && typeof info.suffixes[id] === 'string') ? info.suffixes[id] : '';
+                if (t.length + suf.length > MAX_TITRE) t = t.slice(0, Math.max(10, MAX_TITRE - suf.length - 1)) + '…';
+                t = (t + suf).slice(0, MAX_TITRE);
+                var e = { id: nid(), t: t, k: x.k, m: now };
                 if (x.spe && spe(x.spe)) e.p = x.spe;
                 dst.push(e); n++;
             });
             if (!n) return false;
         });
-        if (plein) toast(plein + (plein > 1 ? ' stations n’ont' : ' station n’a') + ' pas pu être ajoutée' + (plein > 1 ? 's' : '') + ' : aujourd’hui est complet (' + MAX_JOUR + ' entrées au maximum).', 'warning');
+        info.plein = plein;
+        if (plein && !info.silencieux) toast(plein + (plein > 1 ? ' stations n’ont' : ' station n’a') + ' pas pu être ajoutée' + (plein > 1 ? 's' : '') + ' : aujourd’hui est complet (' + MAX_JOUR + ' entrées au maximum).', 'warning');
         if (!ok) return 0;
         A.mois(); if (S.on) rendre();
         return n;
