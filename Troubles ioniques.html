@@ -3767,7 +3767,7 @@ document.getElementById('THE_poids').addEventListener('input', calculateDeficit)
 		<div style="display: flex; flex-direction: column; gap: 10px;">
 
         <div class="input-group" style="display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 10px;">
-            <label style="width: 200px; min-width: 200px;"><strong>Kaliémie (mmHg) :</strong></label>
+            <label style="width: 200px; min-width: 200px;"><strong>Kaliémie (mmol/L) :</strong></label>
             <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 10px;">
                 <input type="number" step="1" style="width: 50px; padding: 0.4rem 0.8rem; border: 1px solid #e2e8f0; border-radius: 4px; transition: all 0.2s ease;" class="small" id="THE_K">
                 <span style="color: #94a3b8; font-size: 0.9rem; white-space: nowrap;">3,5 - 5</span>
@@ -3776,7 +3776,7 @@ document.getElementById('THE_poids').addEventListener('input', calculateDeficit)
         </div>
 		
 		<div class="input-group" style="display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 10px;">
-            <label style="width: 200px; min-width: 200px;"><strong>Kaliurèse (mmol/L) :</strong></label>
+            <label style="width: 200px; min-width: 200px;"><strong>Kaliurèse (mmol/24h) :</strong></label>
             <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 10px;">
                 <input type="number" step="1" style="width: 50px; padding: 0.4rem 0.8rem; border: 1px solid #e2e8f0; border-radius: 4px; transition: all 0.2s ease;" class="small" id="THE_Ku2">
                 <span style="color: #94a3b8; font-size: 0.9rem; white-space: nowrap;"></span>
@@ -5731,7 +5731,7 @@ function analyzeHypokalemia(k, ku, pressure) {
         analysisStepsK.appendChild(step2);
 
         // Si kaliurèse > 20, continuer avec l'analyse de la pression
-        if (ku > 20) {
+        if (ku >= 20) {
             analyzePressure(pressure);
         }
 
@@ -6046,168 +6046,156 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 
 
-function analyzeIRA() {
-    // Récupération des valeurs
-    const uree = parseFloat(document.getElementById('THE_Urée').value);
-    const creat = parseFloat(document.getElementById('THE_Créat').value);
-    const nau = parseFloat(document.getElementById('THE_Nau2').value);
-    const ureeu = parseFloat(document.getElementById('THE_Uréeu2').value);
-    const creatu = parseFloat(document.getElementById('THE_Créatu').value);
-    const ku = parseFloat(document.getElementById('THE_Ku3').value);
+function analyzeIRA(enDirect) {
+    // Valeurs saisies (null si vide ou négative ; zéro accepté pour les urines)
+    const lire = (id) => {
+        const v = parseFloat(document.getElementById(id).value);
+        return v >= 0 ? v : null;
+    };
+    const val = {
+        na: lire('THE_Na2'),
+        uree: lire('THE_Urée') || null,
+        creat: lire('THE_Créat') || null,
+        ureeu: lire('THE_Uréeu2'),
+        creatu: lire('THE_Créatu') || null,
+        nau: lire('THE_Nau2'),
+        ku: lire('THE_Ku3') || null
+    };
+    if (!val.na) val.na = null;
+
+    const noms = {
+        na: 'natrémie',
+        uree: 'urée plasm.',
+        creat: 'créat. plasm.',
+        ureeu: 'urée urinaire',
+        creatu: 'créat. urinaire',
+        nau: 'natriurèse',
+        ku: 'kaliurèse'
+    };
 
     const analysisStepsIRA = document.getElementById('analysisStepsIRA');
-    analysisStepsIRA.innerHTML = '';
 
-    let iraFCount = 0;
-    let iraOCount = 0;
-    let results = [];
+    // Créatinine urinaire en mmol/L, créatinine plasmatique en µmol/L
+    const upCreat = () => val.creatu * 1000 / val.creat;
 
-    // Liste de tous les rapports à afficher GLOIRE à notre mère nation
+    // bas / haut : bornes de la zone non discriminante (égales s'il n'y a qu'un seuil)
     const allReports = [
         {
-            name: "Urée/Créatinine plasmatique",
-            calculate: () => {
-                if (!uree || !creat) return null;
-                return (uree * 1000 / creat).toFixed(0);
-            },
-            evaluate: (value) => {
-                if (value > 100) return { threshold: "> 100", type: "iraF" };
-                return { threshold: "< 50", type: "iraO" };
-            }
+            name: "Urée/Créatinine plasmatique", besoin: ['uree', 'creat'],
+            calculate: () => val.uree * 1000 / val.creat,
+            decimales: 0, bas: 50, haut: 100, sousSeuil: 'iraO',
+            textes: { iraF: "> 100", iraO: "< 50", gris: "50 à 100" }
         },
         {
-            name: "Na+ urinaire",
-            calculate: () => {
-                if (!nau) return null;
-                return nau;
-            },
-            evaluate: (value) => {
-                if (value < 20) return { threshold: "< 20", type: "iraF" };
-                return { threshold: "> 40", type: "iraO" };
-            }
+            name: "Na+ urinaire", besoin: ['nau'],
+            calculate: () => val.nau,
+            decimales: 0, bas: 20, haut: 40, sousSeuil: 'iraF',
+            textes: { iraF: "< 20", iraO: "> 40", gris: "20 à 40" }
         },
         {
-            name: "FE Na+ (%)",
-            calculate: () => {
-                if (!nau || !creat || !creatu) return null;
-                return ((nau * creat) / ((creatu * 1000) * 140) * 100).toFixed(2);
-            },
-            evaluate: (value) => {
-                if (value < 1) return { threshold: "< 1%", type: "iraF" };
-                return { threshold: "> 1-2%", type: "iraO" };
-            }
+            name: "FE Na+ (%)", besoin: ['nau', 'na', 'creatu', 'creat'],
+            calculate: () => (val.nau / val.na) / upCreat() * 100,
+            decimales: 2, bas: 1, haut: 2, sousSeuil: 'iraF',
+            textes: { iraF: "< 1%", iraO: "> 2%", gris: "1 à 2%" }
         },
         {
-            name: "FE urée (%)",
-            calculate: () => {
-                if (!ureeu || !uree || !creatu || !creat) return null;
-                return ((ureeu * creat) / (uree * (creatu * 1000)) * 100).toFixed(0);
-            },
-            evaluate: (value) => {
-                if (value < 35) return { threshold: "< 35%", type: "iraF" };
-                return { threshold: "> 35-40%", type: "iraO" };
-            }
+            name: "FE urée (%)", besoin: ['ureeu', 'uree', 'creatu', 'creat'],
+            calculate: () => (val.ureeu / val.uree) / upCreat() * 100,
+            decimales: 0, bas: 35, haut: 40, sousSeuil: 'iraF',
+            textes: { iraF: "< 35%", iraO: "> 40%", gris: "35 à 40%" }
         },
         {
-            name: "Na+/K+ urinaire",
-            calculate: () => {
-                if (!nau || !ku) return null;
-                return (nau/ku).toFixed(2);
-            },
-            evaluate: (value) => {
-                if (value < 1) return { threshold: "< 1", type: "iraF" };
-                return { threshold: "> 1", type: "iraO" };
-            }
+            name: "Na+/K+ urinaire", besoin: ['nau', 'ku'],
+            calculate: () => val.nau / val.ku,
+            decimales: 2, bas: 1, haut: 1, sousSeuil: 'iraF',
+            textes: { iraF: "< 1", iraO: "> 1", gris: "= 1" }
         },
         {
-            name: "U/P urée",
-            calculate: () => {
-                if (!ureeu || !uree) return null;
-                return (ureeu/uree).toFixed(0);
-            },
-            evaluate: (value) => {
-                if (value > 10) return { threshold: "> 10", type: "iraF" };
-                return { threshold: "< 10", type: "iraO" };
-            }
+            name: "U/P urée", besoin: ['ureeu', 'uree'],
+            calculate: () => val.ureeu / val.uree,
+            decimales: 0, bas: 10, haut: 10, sousSeuil: 'iraO',
+            textes: { iraF: "> 10", iraO: "< 10", gris: "= 10" }
         },
         {
-            name: "U/P créatinine",
-            calculate: () => {
-                if (!creatu || !creat) return null;
-                return (creatu * 1000 / creat).toFixed(0);
-            },
-            evaluate: (value) => {
-                if (value > 30) return { threshold: "> 30", type: "iraF" };
-                return { threshold: "< 30", type: "iraO" };
-            }
+            name: "U/P créatinine", besoin: ['creatu', 'creat'],
+            calculate: () => upCreat(),
+            decimales: 0, bas: 30, haut: 30, sousSeuil: 'iraO',
+            textes: { iraF: "> 30", iraO: "< 30", gris: "= 30" }
         }
     ];
 
-    // Traitement de chaque rapport
-    allReports.forEach(report => {
-        const value = report.calculate();
-        
-        if (value === null) {
-            results.push({
-                name: report.name,
-                value: "N/A",
-                threshold: "Données manquantes",
-                type: "missing"
-            });
-        } else {
-            const evaluation = report.evaluate(value);
-            results.push({
-                name: report.name,
-                value: value,
-                threshold: evaluation.threshold,
-                type: evaluation.type
-            });
-            if (evaluation.type === "iraF") iraFCount++;
-            if (evaluation.type === "iraO") iraOCount++;
-        }
-    });
+    // La valeur exacte est comparée aux seuils, jamais la valeur arrondie
+    const classer = (r, v) => {
+        if (v < r.bas) return r.sousSeuil;
+        if (v > r.haut) return r.sousSeuil === 'iraF' ? 'iraO' : 'iraF';
+        return 'gris';
+    };
 
-    // Affichage des résultats
+    // Décimales ajoutées tant que l'arrondi changerait l'interprétation affichée
+    const ecrire = (r, v) => {
+        let d = r.decimales;
+        while (d < 6 && classer(r, parseFloat(v.toFixed(d))) !== classer(r, v)) d++;
+        let texte = v.toFixed(d);
+        if (r.besoin.length === 1) texte = String(v);
+        return texte.replace('.', ',');
+    };
+
+    const compte = { iraF: 0, iraO: 0, gris: 0 };
+    const types = {};
     let html = '';
-    results.forEach(result => {
-        if (result.type === "missing") {
+
+    allReports.forEach(report => {
+        const manquantes = report.besoin.filter(cle => val[cle] === null);
+        if (manquantes.length) {
             html += `
                 <div class="ira-result">
-                    <div class="ira-ratio">${result.name}</div>
-                    <div class="ira-threshold missing">${result.threshold}</div>
+                    <div class="ira-ratio">${report.name}</div>
+                    <div class="ira-threshold missing">Données manquantes : ${manquantes.map(cle => noms[cle]).join(', ')}</div>
                 </div>
             `;
-        } else {
-            html += `
+            return;
+        }
+        // Les restes de calcul binaire ne doivent pas faire franchir un seuil
+        const value = parseFloat(report.calculate().toPrecision(12));
+        const type = classer(report, value);
+        types[report.name] = type;
+        compte[type]++;
+        html += `
                 <div class="ira-result">
-                    <div class="ira-ratio">${result.name} = ${result.value}</div>
-                    <div class="ira-threshold ${result.type}">${result.threshold}</div>
-                    <div class="ira-conclusion ${result.type}">
-                        En faveur d'une IRA ${result.type === 'iraF' ? 'fonctionnelle' : 'organique'}
+                    <div class="ira-ratio">${report.name} = ${ecrire(report, value)}</div>
+                    <div class="ira-threshold ${type}">${report.textes[type]}</div>
+                    <div class="ira-conclusion ${type}">
+                        ${type === 'gris' ? 'Non discriminant' : `En faveur d'une IRA ${type === 'iraF' ? 'fonctionnelle' : 'organique'}`}
                     </div>
                 </div>
             `;
-        }
     });
 
+    const total = compte.iraF + compte.iraO + compte.gris;
+
     // Conclusion finale seulement si au moins un rapport a été calculé
-    if (iraFCount > 0 || iraOCount > 0) {
+    if (total > 0) {
+        const profil = compte.iraF > compte.iraO ? 'iraF' : compte.iraO > compte.iraF ? 'iraO' : 'indeterminate';
+        const natriureseConservee = types["FE urée (%)"] === 'iraF' &&
+            ["Na+ urinaire", "FE Na+ (%)", "Na+/K+ urinaire"].some(nom => types[nom] === 'iraO');
         html += `
-            <div class="ira-final-conclusion">
+            <div class="ira-final-conclusion"${enDirect === true ? ' style="animation: none;"' : ''}>
                 <div class="ira-counts">
-                    Arguments en faveur d'une IRA fonctionnelle : ${iraFCount}<br>
-                    Arguments en faveur d'une IRA organique : ${iraOCount}
+                    Arguments en faveur d'une IRA fonctionnelle : ${compte.iraF}<br>
+                    Arguments en faveur d'une IRA organique : ${compte.iraO}${compte.gris ? `<br>
+                    Rapports non discriminants : ${compte.gris}` : ''}${natriureseConservee ? `<br>
+                    FE urée basse malgré une natriurèse conservée : sous diurétiques ou en cas de perte rénale de sodium, se fier à la FE urée` : ''}
                 </div>
-                <div class="ira-profile ${iraFCount > iraOCount ? 'iraF' : iraOCount > iraFCount ? 'iraO' : 'indeterminate'}">
-                    Profil ${iraFCount > iraOCount ? 'en faveur d\'une IRA fonctionnelle' : 
-                            iraOCount > iraFCount ? 'en faveur d\'une IRA organique' : 
+                <div class="ira-profile ${profil}">
+                    Profil ${profil === 'iraF' ? 'en faveur d\'une IRA fonctionnelle' :
+                            profil === 'iraO' ? 'en faveur d\'une IRA organique' :
                             'indéterminé'}
                 </div>
             </div>
         `;
     } else {
         html += `
-            <div class="ira-final-conclusion">
+            <div class="ira-final-conclusion"${enDirect === true ? ' style="animation: none;"' : ''}>
                 <div class="ira-counts missing">
                     Aucun rapport n'a pu être calculé en raison de données manquantes
                 </div>
@@ -6218,8 +6206,12 @@ function analyzeIRA() {
     analysisStepsIRA.innerHTML = html;
 }
 
-
-
+// Une analyse déjà affichée suit les valeurs saisies
+['THE_Na2', 'THE_Urée', 'THE_Créat', 'THE_Uréeu2', 'THE_Créatu', 'THE_Nau2', 'THE_Ku3'].forEach(id => {
+    document.getElementById(id).addEventListener('input', () => {
+        if (document.querySelector('#analysisStepsIRA .ira-result')) analyzeIRA(true);
+    });
+});
 
 
 // Fonction d'analyse globale
@@ -6588,6 +6580,13 @@ button i {
     border: 1px solid #fdba74;
 }
 
+/* Style pour rapport non discriminant */
+.gris {
+    background: #f3f4f6;
+    color: #4b5563;
+    border: 1px solid #d1d5db;
+}
+
 /* Style pour données manquantes */
 .missing {
     background: #fef9c3;
@@ -6675,6 +6674,7 @@ button i {
     .ira-threshold,
     .ira-conclusion {
         width: 100%;
+        box-sizing: border-box;
         text-align: center;
     }
 
@@ -6821,6 +6821,7 @@ function resetIRA() {
     // Réinitialiser les champs calculés
     const clrCreat = document.getElementById('ClrCréat');
     if (clrCreat) clrCreat.value = '';
+    document.getElementById('Na2-status').textContent = '';
 
 // Reset KDIGO
     const kdigoChecked = document.querySelector('input[name="kdigo"]:checked');
@@ -6877,6 +6878,7 @@ function generateTHEConclusion() {
         vitD: document.getElementById('THE_VitD').value,
         
         // Données IRA
+        na2: document.getElementById('THE_Na2').value,
         uree: document.getElementById('THE_Urée').value,
         creat: document.getElementById('THE_Créat').value,
         ureeu2: document.getElementById('THE_Uréeu2').value,
@@ -6903,7 +6905,7 @@ function generateTHEConclusion() {
 
     // Données kaliémie
     if (values.k) { donnees += `K = ${values.k} mmol/L ; `; hasData = true; }
-    if (values.ku2) { donnees += `Ku = ${values.ku2} mmol/L ; `; hasData = true; }
+    if (values.ku2) { donnees += `Ku = ${values.ku2} mmol/24h ; `; hasData = true; }
 
     // Données calcémie
     if (values.ca) {
@@ -6916,6 +6918,7 @@ function generateTHEConclusion() {
     }
 
     // Données IRA
+    if (values.na2 && values.na2 !== values.na) { donnees += `Na = ${values.na2} mmol/L ; `; hasData = true; }
     if (values.uree) { donnees += `Urée p = ${values.uree} mmol/L ; `; hasData = true; }
     if (values.creat) { donnees += `Créatinine p = ${values.creat} µmol/L ; `; hasData = true; }
     if (values.ureeu2) { donnees += `Urée u = ${values.ureeu2} mmol/L ; `; hasData = true; }
@@ -6982,8 +6985,10 @@ function generateTHEConclusion() {
 
 // Conclusion IRA avec KDIGO
     const iraProfile = document.querySelector('.ira-profile');
-    if (iraProfile && !iraProfile.classList.contains('indeterminate')) {
-        let iraConclusion = iraProfile.textContent.trim();
+    const kdigoCoche = document.querySelector('input[name="kdigo"]:checked');
+    if (iraProfile || (kdigoCoche && kdigoCoche.value)) {
+        let iraConclusion = !iraProfile ? 'IRA' :
+            iraProfile.classList.contains('indeterminate') ? 'IRA de profil indéterminé' : iraProfile.textContent.trim();
         
         // Ajouter le stade KDIGO si coché
         if (document.getElementById('kdigo-1') && document.getElementById('kdigo-1').checked) {
