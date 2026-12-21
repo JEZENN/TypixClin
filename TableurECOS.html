@@ -6500,6 +6500,8 @@ input[type="date"].modal-input {
     text-overflow: ellipsis;
 }
 
+.rstation-spec .specialty-multi-content { flex-wrap: wrap !important; }   /* fenêtre des stations : toutes les pastilles visibles */
+
 /* Bouton supprimer pastille */
 .specialty-chip-remove {
     display: flex;
@@ -27296,7 +27298,7 @@ window.tpxRetirerSquelette = function (html) { return String(html == null ? '' :
                         </button>
                         <div class="specialty-multi-menu" id="rs-self-spec-menu">
                             <div class="specialty-multi-header">
-                                <div class="specialty-multi-counter"><span></span><span class="specialty-counter-badge" id="rs-self-spec-counter">0</span><span>/ 4</span></div>
+                                <div class="specialty-multi-counter"><span></span><span class="specialty-counter-badge" id="rs-self-spec-counter">0</span><span>/ 10</span></div>
                                 <div class="specialty-multi-header-buttons">
                                     <button class="specialty-multi-clear" type="button" onclick="rsClearSpecs(event,'self')"><i class="fas fa-trash"></i></button>
                                     <button class="specialty-multi-close" type="button" onclick="rsCloseSpecMenu(event,'self')"><i class="fas fa-check"></i></button>
@@ -27379,7 +27381,7 @@ window.tpxRetirerSquelette = function (html) { return String(html == null ? '' :
                         </button>
                         <div class="specialty-multi-menu" id="rs-friend-spec-menu">
                             <div class="specialty-multi-header">
-                                <div class="specialty-multi-counter"><span></span><span class="specialty-counter-badge" id="rs-friend-spec-counter">0</span><span>/ 4</span></div>
+                                <div class="specialty-multi-counter"><span></span><span class="specialty-counter-badge" id="rs-friend-spec-counter">0</span><span>/ 10</span></div>
                                 <div class="specialty-multi-header-buttons">
                                     <button class="specialty-multi-clear" type="button" onclick="rsClearSpecs(event,'friend')"><i class="fas fa-trash"></i></button>
                                     <button class="specialty-multi-close" type="button" onclick="rsCloseSpecMenu(event,'friend')"><i class="fas fa-check"></i></button>
@@ -30662,6 +30664,12 @@ function ecosDaysSince(iso) {
     const n = _ecosLocalDayNum(iso);
     if (n == null) return null;
     return _ecosLocalDayNum(new Date()) - n;
+}
+function ecosFormatDateHeure(iso) {
+    const j = ecosFormatDate(iso);
+    if (j === '—') return j;
+    const d = new Date(iso);
+    return j + ' à ' + String(d.getHours()).padStart(2, '0') + 'h' + String(d.getMinutes()).padStart(2, '0');
 }
 function ecosFormatDate(iso) {
     if (!iso) return '—';
@@ -37703,7 +37711,7 @@ var rstationState = {
 };
 var _rstationTab = 'self';
 var _rstationLastSelf = [];          // dernière sélection "Pour moi" (sddIds + modes)
-var RSTATION_MAX_SPECS = 4;
+var RSTATION_MAX_SPECS = 10;
 
 /* Compatibilité : ancien format de préférences (drag & drop) — ignoré désormais */
 window._setFriendStationPrefs = function () {};
@@ -38623,7 +38631,7 @@ function renderSentMissions() {
             '<div class="fstation-mission-icon"><i class="fas fa-paper-plane"></i></div>' +
             '<div class="fstation-mission-info">' +
                 '<div class="fstation-mission-title">Sélection envoyée à ' + escapeHtml(m.toName || 'un ami') + '</div>' +
-                '<div class="fstation-mission-meta">' + ecosFormatDate(m.createdAtIso) + ' · ' + n + ' station' + (n > 1 ? 's' : '') + '</div>' +
+                '<div class="fstation-mission-meta">' + ecosFormatDateHeure(m.createdAtIso) + ' · ' + n + ' station' + (n > 1 ? 's' : '') + '</div>' +
             '</div>' +
             anonBtn +
             '<button class="rstation-group-del" data-tooltip="Supprimer cette sélection" onclick="rsDeleteSentMission(this,\'' + m.id + '\')"><i class="fas fa-trash-alt"></i></button>' +
@@ -38665,7 +38673,7 @@ function renderReceivedMissions() {
                 '<span class="rstation-group-avatar">' + escapeHtml(initials) + '</span>' +
                 '<div class="rstation-group-from">' +
                     '<div class="rstation-group-name">De ' + escapeHtml(fromName || 'un ami') + '</div>' +
-                    '<div class="rstation-group-meta">' + ecosFormatDate(m.createdAtIso) + ' · ' + n + ' station' + (n > 1 ? 's' : '') + '</div>' +
+                    '<div class="rstation-group-meta">' + ecosFormatDateHeure(m.createdAtIso) + ' · ' + n + ' station' + (n > 1 ? 's' : '') + '</div>' +
                 '</div>' +
                 '<div class="rstation-group-actions">' +
                     grpBtn +
@@ -38694,17 +38702,27 @@ function rsGroupToTodo(missionId, btn) {
     rsSyncSelfTodoState();
     rsSyncGroupButtons();
 }
-function rsDeleteSentMission(btn, missionId) {
-    if (!btn.classList.contains('confirm')) {
-        btn.classList.add('confirm');
-        btn.innerHTML = 'Confirmer ?';
-        btn._rsTimer = setTimeout(function () {
-            btn.classList.remove('confirm');
-            btn.innerHTML = '<i class="fas fa-trash-alt"></i>';
-        }, 3000);
-        return;
-    }
+/* suppression en deux temps : « Confirmer ? » s'annule après 3 s ou au premier clic / toucher ailleurs */
+function rsFinArmement(btn) {
     clearTimeout(btn._rsTimer);
+    if (btn._rsDehors) { document.removeEventListener('pointerdown', btn._rsDehors, true); btn._rsDehors = null; }
+}
+function rsDesarmerSuppression(btn) {
+    rsFinArmement(btn);
+    if (btn.disabled) return;
+    btn.classList.remove('confirm');
+    btn.innerHTML = '<i class="fas fa-trash-alt"></i>';
+}
+function rsArmerSuppression(btn) {
+    btn.classList.add('confirm');
+    btn.innerHTML = 'Confirmer ?';
+    btn._rsTimer = setTimeout(function () { rsDesarmerSuppression(btn); }, 3000);
+    btn._rsDehors = function (e) { if (!btn.contains(e.target)) rsDesarmerSuppression(btn); };
+    document.addEventListener('pointerdown', btn._rsDehors, true);
+}
+function rsDeleteSentMission(btn, missionId) {
+    if (!btn.classList.contains('confirm')) { rsArmerSuppression(btn); return; }
+    rsFinArmement(btn);
     btn.disabled = true;
     if (window._deleteSentMission) {
         window._deleteSentMission(missionId).then(function () {
@@ -38719,16 +38737,8 @@ function rsDeleteSentMission(btn, missionId) {
 }
 window.rsDeleteSentMission = rsDeleteSentMission;
 function rsDeleteMission(btn, missionId) {
-    if (!btn.classList.contains('confirm')) {
-        btn.classList.add('confirm');
-        btn.innerHTML = 'Confirmer ?';
-        btn._rsTimer = setTimeout(function () {
-            btn.classList.remove('confirm');
-            btn.innerHTML = '<i class="fas fa-trash-alt"></i>';
-        }, 3000);
-        return;
-    }
-    clearTimeout(btn._rsTimer);
+    if (!btn.classList.contains('confirm')) { rsArmerSuppression(btn); return; }
+    rsFinArmement(btn);
     btn.disabled = true;
     if (window._deleteReceivedMission) {
         window._deleteReceivedMission(missionId).then(function () {
