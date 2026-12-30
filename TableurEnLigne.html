@@ -23396,6 +23396,52 @@ const referralEnsureCodeCall = async () => {
     return _tpxFunctionsMod.httpsCallable(functions, 'referralEnsureCode')();
 };
 
+/* Nom et identifiant court des autres utilisateurs : fournis par le serveur (friendsLookup), une fiche users/ n'étant
+   lisible que par son propriétaire. Gardés sur l'appareil pour un affichage immédiat, rafraîchis après 24 h. */
+const _tpxFriendsLookup = async (data) => {
+    if (!_tpxFunctionsMod) _tpxFunctionsMod = await import("https://www.gstatic.com/firebasejs/10.7.1/firebase-functions.js");
+    const r = await _tpxFunctionsMod.httpsCallable(_tpxFunctionsMod.getFunctions(app, 'europe-west1'), 'friendsLookup', { timeout: 15000 })(data);
+    return (r && r.data) || {};
+};
+const _tpxAmisEnCours = new Map(), _tpxAmisAbsents = new Map();   /* sans réponse : pas de nouvelle demande avant une minute */
+let _tpxAmisMem = { uid: '', c: {} };
+function _tpxAmis() {
+    const uid = auth.currentUser ? auth.currentUser.uid : '';
+    if (_tpxAmisMem.uid !== uid) {
+        let c = null; try { c = uid && JSON.parse(localStorage.getItem('tpx_amis_' + uid)); } catch (e) {}
+        _tpxAmisMem = { uid, c: c || {} };
+    }
+    return _tpxAmisMem.c;
+}
+function _tpxAmisGarder(profils, uid) {
+    if (!auth.currentUser || auth.currentUser.uid !== uid) return;
+    const c = _tpxAmis(), now = Date.now();
+    Object.keys(c).forEach((u) => { if (!c[u] || !(now - c[u].t < 30 * 86400000)) delete c[u]; });
+    Object.keys(profils).forEach((u) => { c[u] = { n: profils[u].displayName, s: profils[u].shortId, t: now }; });
+    try { localStorage.setItem('tpx_amis_' + uid, JSON.stringify(c)); } catch (e) {}
+}
+async function tpxFriendProfiles(uids) {
+    const liste = [...new Set(uids || [])].filter(Boolean), out = {}, now = Date.now(), c = _tpxAmis(), moi = _tpxAmisMem.uid;
+    if (!moi || !liste.length) return out;
+    const demander = liste.filter((u) => !(c[u] && now - c[u].t < 86400000) && !_tpxAmisEnCours.has(u) && !(now - (_tpxAmisAbsents.get(u) || 0) < 60000));
+    if (demander.length) {
+        const appel = _tpxFriendsLookup({ uids: demander })
+            .then((r) => _tpxAmisGarder(r.profiles || {}, moi))
+            .catch((e) => { console.warn('[Amis] profils indisponibles :', e && e.code); })
+            .finally(() => demander.forEach((u) => { _tpxAmisEnCours.delete(u); if (!c[u] || now - c[u].t >= 86400000) _tpxAmisAbsents.set(u, Date.now()); }));
+        demander.forEach((u) => _tpxAmisEnCours.set(u, appel));
+    }
+    await Promise.all(liste.filter((u) => !c[u] && _tpxAmisEnCours.has(u)).map((u) => _tpxAmisEnCours.get(u)));
+    liste.forEach((u) => { if (c[u]) out[u] = { displayName: c[u].n || 'Utilisateur', shortId: c[u].s || u.substring(0, 4) }; });
+    return out;
+}
+async function tpxFriendSearch(shortId) {
+    const moi = auth.currentUser && auth.currentUser.uid, r = await _tpxFriendsLookup({ shortId });
+    if (r.found) _tpxAmisGarder({ [r.found.uid]: r.found }, moi);
+    return r.found || null;
+}
+window.tpxFriends = { lookup: _tpxFriendsLookup, profiles: tpxFriendProfiles, search: tpxFriendSearch };
+
 /* Parrainage : un filleul resté connecté depuis son inscription (e-mail vérifié ensuite) ne repasse jamais
    par le formulaire de connexion, qui seul le faisait compter. Une fois par compte et par appareil, peu après
    l'arrivée, le serveur est prié de le compter ; sans effet sans parrain ou s'il l'est déjà. */
@@ -48654,26 +48700,7 @@ async function renderRequestsPanels(data) {
 
 // ── Fetch infos de plusieurs utilisateurs par UID ────────────────────────────
 async function fetchUsersInfo(uids) {
-    const result = {};
-    // Firestore "in" limite à 30 items par requête
-    const chunks = [];
-    for (let i = 0; i < uids.length; i += 30) chunks.push(uids.slice(i, i + 30));
-    for (const chunk of chunks) {
-        // On fait des getDoc individuels (plus sûr avec les règles Firestore)
-        await Promise.all(chunk.map(async uid => {
-            try {
-                const snap = await getDoc(doc(db, 'users', uid));
-                if (snap.exists()) {
-                    const d = snap.data();
-                    result[uid] = {
-                        displayName: d.displayName || 'Utilisateur',
-                        shortId: d.shortId || uid.substring(0, 4)
-                    };
-                }
-            } catch (e) { /* doc inaccessible */ }
-        }));
-    }
-    return result;
+    return window.tpxFriends.profiles(uids);
 }
 
 // ── État local synchronisé (évite les allers-retours Firestore) ─────────────
@@ -48723,32 +48750,8 @@ window.searchFriendByShortId = async function () {
             return;
         }
 
-        let targetUid = null;
-        let targetData = {};
-
-        // Stratégie 1 : chercher par champ shortId
-        const q1 = query(collection(db, 'users'), where('shortId', '==', val));
-        const snap1 = await getDocs(q1);
-        // Fix : forEach écrasait targetUid à chaque itération → en cas de collision shortId
-        // (rare mais possible), on prenait le dernier doc au lieu du premier non-soi.
-        snap1.forEach(d => { if (d.id !== user.uid && !targetUid) { targetUid = d.id; targetData = d.data(); } });
-
-        // Stratégie 2 : chercher par préfixe d'uid (anciens comptes sans shortId)
-        if (!targetUid) {
-            const q2 = query(
-                collection(db, 'users'),
-                where('__name__', '>=', val),
-                where('__name__', '<', val + '￿')
-            );
-            const snap2 = await getDocs(q2);
-            snap2.forEach(d => {
-                if (d.id !== user.uid && d.id.substring(0, 4) === val) {
-                    targetUid = d.id;
-                    targetData = d.data();
-                    updateDoc(doc(db, 'users', d.id), { shortId: val }).catch(() => {});
-                }
-            });
-        }
+        const targetData = (await window.tpxFriends.search(val)) || {};
+        const targetUid = targetData.uid || null;
 
         if (!targetUid) {
             showFriendsError('Aucun utilisateur trouvé avec cet identifiant. Vérifiez les majuscules.');
@@ -48846,10 +48849,10 @@ window.acceptFriendRequest = async function (fromUid) {
     const user = window.currentUser;
     if (!user) return;
 
-    // Lire les deux docs en parallele pour eviter la race condition de limite
-    const [mySnap, senderSnap] = await Promise.all([
+    // Lire les deux côtés en parallele pour eviter la race condition de limite
+    const [mySnap, sender] = await Promise.all([
         getDoc(doc(db, 'users', user.uid)),
-        getDoc(doc(db, 'users', fromUid))
+        window.tpxFriends.lookup({ uids: [fromUid] }).then(r => (r.profiles || {})[fromUid]).catch(() => null)
     ]);
     if (!mySnap.exists()) return;
     const myData = mySnap.data();
@@ -48863,9 +48866,8 @@ window.acceptFriendRequest = async function (fromUid) {
     }
 
     // Verifier aussi que l'expediteur n'a pas atteint sa propre limite entre-temps
-    if (senderSnap.exists()) {
-        const senderFriends = senderSnap.data().friends || [];
-        if (senderFriends.length >= MAX_FRIENDS) {
+    if (sender) {
+        if (sender.full) {
             if (typeof showCustomAlert === 'function') {
                 showCustomAlert('Limite atteinte', `Cette personne a déjà atteint sa limite d'amis.`, 'error');
             }
@@ -49654,13 +49656,7 @@ async function loadShareFriendsList() {
         }
 
         // Fetch infos des amis
-        const infos = {};
-        await Promise.all(friends.map(async uid => {
-            try {
-                const s = await getDoc(doc(db, 'users', uid));
-                if (s.exists()) infos[uid] = s.data();
-            } catch(e) {}
-        }));
+        const infos = await window.tpxFriends.profiles(friends);
 
         list.innerHTML = '';
         friends.forEach(uid => {
@@ -49673,11 +49669,13 @@ async function loadShareFriendsList() {
             const item = document.createElement('div');
             item.className = 'notes-share-friend-item';
             item.innerHTML = `
-                <div class="friend-avatar ${color}" style="width:30px;height:30px;font-size:0.7rem;">${initials}</div>
-                <span class="notes-share-friend-name">${name}</span>
+                <div class="friend-avatar ${color}" style="width:30px;height:30px;font-size:0.7rem;"></div>
+                <span class="notes-share-friend-name"></span>
                 <button class="notes-share-send-btn" title="Envoyer la note">
                     <i class="fas fa-paper-plane"></i>
                 </button>`;
+            item.querySelector('.friend-avatar').textContent = initials;
+            item.querySelector('.notes-share-friend-name').textContent = name;
 
             // Restaurer spinner si envoi déjà en cours vers cet ami
             const sendBtn = item.querySelector('.notes-share-send-btn');

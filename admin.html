@@ -1054,7 +1054,7 @@ onAuthStateChanged(auth, async (user) => {
         currentAdmin = { uid: user.uid, ...userDoc.data() };
         bootAdminPanel();
     } catch (e) {
-        showGateError('Erreur de vérification', e.message);
+        showGateError('Erreur de vérification', tpxEsc(e.message));
     }
 });
 
@@ -1078,6 +1078,18 @@ function bootAdminPanel() {
 }
 
 // ─── UTILS ───
+/* Tout ce qu'un utilisateur peut écrire (nom, adresse, identifiants de documents…) passe par tpxEsc dans une page, et par
+   tpxArg comme argument d'un onclick. tpxUser garantit des champs texte. */
+function tpxEsc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function tpxArg(s) { return tpxEsc(JSON.stringify(String(s == null ? '' : s))); }
+function tpxUser(u) {
+    ['displayName', 'email', 'referralCode', 'subscriptionStatus', 'premiumType', 'stripeCustomerId', 'stripeSubscriptionId'].forEach(k => {
+        if (u[k] != null && typeof u[k] !== 'string') u[k] = typeof u[k] === 'number' ? String(u[k]) : '';
+    });
+    return u;
+}
 function getInitials(name) {
     if (!name) return 'A';
     const parts = name.trim().split(' ');
@@ -1104,7 +1116,7 @@ function tpxStripeCell(u) {
 function formatDate(val) {
     if (!val) return '—';
     let d;
-    if (val?.toDate) d = val.toDate();
+    if (typeof val?.toDate === 'function') d = val.toDate();
     else if (val?.seconds) d = new Date(val.seconds * 1000);
     else d = new Date(val);
     if (isNaN(d)) return '—';
@@ -1114,7 +1126,7 @@ function formatDate(val) {
 function formatDateTime(val) {
     if (!val) return '—';
     let d;
-    if (val?.toDate) d = val.toDate();
+    if (typeof val?.toDate === 'function') d = val.toDate();
     else if (val?.seconds) d = new Date(val.seconds * 1000);
     else d = new Date(val);
     if (isNaN(d)) return '—';
@@ -1133,7 +1145,7 @@ const TPX_STRIPE_MANAGED_TYPES = ['monthly', 'annual'].concat(TPX_FIXED_PLAN_TYP
 function tpxToInputDate(val) {
     if (!val) return '';
     let d;
-    if (val?.toDate) d = val.toDate();
+    if (typeof val?.toDate === 'function') d = val.toDate();
     else if (val?.seconds) d = new Date(val.seconds * 1000);
     else d = new Date(val);
     return isNaN(d) ? '' : d.toISOString().split('T')[0];
@@ -1254,7 +1266,7 @@ function getStatusBadge(user) {
     if (s === 'past_due' || s === 'unpaid') return '<span class="badge badge-expired">Impayé</span>';
     if (s === 'incomplete') return '<span class="badge badge-cancelled">Paiement inachevé</span>';
     if (s === 'incomplete_expired') return '<span class="badge badge-expired">Paiement abandonné</span>';
-    return `<span class="badge badge-free">${s}</span>`;
+    return `<span class="badge badge-free">${tpxEsc(s)}</span>`;
 }
 
 window.showSection = function(id, el) {
@@ -1318,7 +1330,7 @@ window.loadUsers = async function(forceRefresh = false, silent = false) {
                 if (cached) {
                     const { data, timestamp } = JSON.parse(cached);
                     if (Date.now() - timestamp < USERS_CACHE_TTL && data.length > 0) {
-                        allUsers = data;
+                        allUsers = data.map(tpxUser);
                         renderAllUserViews();
                         if(!rtdb) fallbackOnlineEstimate('Realtime Database non activée');
                         document.getElementById('users-subtitle').textContent =
@@ -1336,7 +1348,7 @@ window.loadUsers = async function(forceRefresh = false, silent = false) {
         }
 
         const snap = await getDocs(query(collection(db, 'users'), orderBy('createdAt', 'desc')));
-        allUsers = snap.docs.map(d => ({ uid: d.id, ...d.data() }));
+        allUsers = snap.docs.map(d => tpxUser({ ...d.data(), uid: d.id }));
 
         saveUsersCache();
 
@@ -1385,10 +1397,10 @@ function renderUsersTable(users) {
         return `<tr>
             <td>
                 <div class="user-cell">
-                    <div class="user-avatar-sm" style="background:${avatarColor(u.uid)}">${getInitials(u.displayName || u.email)}</div>
+                    <div class="user-avatar-sm" style="background:${avatarColor(u.uid)}">${tpxEsc(getInitials(u.displayName || u.email))}</div>
                     <div>
-                        <div class="user-name">${u.displayName || '—'}${u.isAdmin ? ' <span class="badge badge-admin" style="font-size:0.6rem">ADMIN</span>' : ''}</div>
-                        <div class="user-email">${u.email || '—'}</div>
+                        <div class="user-name">${tpxEsc(u.displayName || '—')}${u.isAdmin ? ' <span class="badge badge-admin" style="font-size:0.6rem">ADMIN</span>' : ''}</div>
+                        <div class="user-email">${tpxEsc(u.email || '—')}</div>
                     </div>
                 </div>
             </td>
@@ -1419,10 +1431,10 @@ function renderSubsTable(users) {
         return `<tr>
             <td>
                 <div class="user-cell">
-                    <div class="user-avatar-sm" style="background:${avatarColor(u.uid)}">${getInitials(u.displayName||u.email)}</div>
+                    <div class="user-avatar-sm" style="background:${avatarColor(u.uid)}">${tpxEsc(getInitials(u.displayName||u.email))}</div>
                     <div>
-                        <div class="user-name">${u.displayName || '—'}</div>
-                        <div class="user-email">${u.email || '—'}</div>
+                        <div class="user-name">${tpxEsc(u.displayName || '—')}</div>
+                        <div class="user-email">${tpxEsc(u.email || '—')}</div>
                     </div>
                 </div>
             </td>
@@ -1458,16 +1470,16 @@ function renderReferralsTable(users) {
     tbody.innerHTML = sorted.map(u => `<tr>
             <td>
                 <div class="user-cell">
-                    <div class="user-avatar-sm" style="background:${avatarColor(u.uid)}">${getInitials(u.displayName||u.email)}</div>
+                    <div class="user-avatar-sm" style="background:${avatarColor(u.uid)}">${tpxEsc(getInitials(u.displayName||u.email))}</div>
                     <div>
-                        <div class="user-name">${u.displayName || '—'}</div>
-                        <div class="user-email">${u.email || '—'}</div>
+                        <div class="user-name">${tpxEsc(u.displayName || '—')}</div>
+                        <div class="user-email">${tpxEsc(u.email || '—')}</div>
                     </div>
                 </div>
             </td>
-            <td><code style="font-size:0.8rem">${u.referralCode || '—'}</code></td>
-            <td>${u.referralActiveCount || 0}</td>
-            <td>${u.referralMonthsGranted || 0}</td>
+            <td><code style="font-size:0.8rem">${tpxEsc(u.referralCode || '—')}</code></td>
+            <td>${tpxEsc(u.referralActiveCount || 0)}</td>
+            <td>${tpxEsc(u.referralMonthsGranted || 0)}</td>
         </tr>`).join('');
     updateSortIndicators('#section-referrals', referralsSort);
 }
@@ -1510,7 +1522,7 @@ window.filterReferrals = function() {
 // ─── TRI DES TABLEAUX ───
 function _toMsVal(v) {
     if (!v) return 0;
-    if (v.toDate) return v.toDate().getTime();
+    if (typeof v.toDate === 'function') return v.toDate().getTime();
     if (v.seconds) return v.seconds * 1000;
     return new Date(v).getTime() || 0;
 }
@@ -1602,7 +1614,11 @@ function startFeedbacksListener() {
     if (fbUnsub) return;
     fbUnsub = onSnapshot(query(collection(db, 'feedbacks'), orderBy('createdAt', 'desc')), snap => {
         const prevIds = new Set(allFeedbacks.map(f => f.id));
-        allFeedbacks = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        allFeedbacks = snap.docs.map(d => {
+            const f = { ...d.data(), id: d.id };
+            ['type', 'message', 'page', 'userEmail', 'userId', 'appVersion', 'source', 'module'].forEach(k => { if (f[k] != null) f[k] = String(f[k]); });
+            return f;
+        });
         if (!_fbFirstSnap) {
             const fresh = allFeedbacks.filter(f => !prevIds.has(f.id));
             if (fresh.length) {
@@ -1661,7 +1677,7 @@ function renderFeedbacks() {
 
 function fbCard(f) {
     const app = fbApp(f);
-    const note = Math.max(0, Math.min(5, f.note || 0));
+    const note = Math.max(0, Math.min(5, Math.round(Number(f.note)) || 0));
     const stars = note ? '★'.repeat(note) + '☆'.repeat(5 - note) : '';
     const answered = fbIsAnswered(f);
     const seen = !!f.adminSeen;
@@ -1671,9 +1687,9 @@ function fbCard(f) {
     ).join('');
     const flash = _fbNewIds.has(f.id) ? ' fb-new' : '';
     const seenControl = pending
-        ? `<button class="btn btn-ghost btn-sm" onclick="markFeedbackSeen('${f.id}', true)" title="Marquer comme vu sans répondre"><i class="fas fa-check"></i> Vu, merci</button>`
+        ? `<button class="btn btn-ghost btn-sm" onclick="markFeedbackSeen(${tpxArg(f.id)}, true)" title="Marquer comme vu sans répondre"><i class="fas fa-check"></i> Vu, merci</button>`
         : (seen && !answered
-            ? `<span class="fb-seen-tag"><i class="fas fa-check-double"></i> Vu${f.seenAt ? ' · ' + formatDateTime(f.seenAt) : ''} <a href="#" onclick="markFeedbackSeen('${f.id}', false);return false;">annuler</a></span>`
+            ? `<span class="fb-seen-tag"><i class="fas fa-check-double"></i> Vu${f.seenAt ? ' · ' + formatDateTime(f.seenAt) : ''} <a href="#" onclick="markFeedbackSeen(${tpxArg(f.id)}, false);return false;">annuler</a></span>`
             : '');
     return `<div class="fb-card${pending ? ' unanswered' : ''}${flash}">
         <div class="fb-card-head">
@@ -1686,10 +1702,10 @@ function fbCard(f) {
         <div class="fb-user"><i class="fas fa-user"></i>${fbEsc(f.userEmail || f.userId || 'utilisateur inconnu')}</div>
         ${replies ? `<div class="fb-replies">${replies}</div>` : ''}
         <div class="fb-reply-box">
-            <textarea id="fb-reply-${f.id}" placeholder="Écrire une réponse…" rows="1"></textarea>
+            <textarea id="fb-reply-${tpxEsc(f.id)}" placeholder="Écrire une réponse…" rows="1"></textarea>
             ${seenControl}
-            <button class="btn btn-primary btn-sm" onclick="sendFeedbackReply('${f.id}')"><i class="fas fa-paper-plane"></i> Répondre</button>
-            <button class="btn btn-ghost btn-sm" style="color:var(--red)" onclick="deleteFeedback('${f.id}')" title="Supprimer ce feedback"><i class="fas fa-trash"></i></button>
+            <button class="btn btn-primary btn-sm" onclick="sendFeedbackReply(${tpxArg(f.id)})"><i class="fas fa-paper-plane"></i> Répondre</button>
+            <button class="btn btn-ghost btn-sm" style="color:var(--red)" onclick="deleteFeedback(${tpxArg(f.id)})" title="Supprimer ce feedback"><i class="fas fa-trash"></i></button>
         </div>
     </div>`;
 }
@@ -1741,9 +1757,9 @@ function renderRecentUsers(users) {
     el.innerHTML = users.map(u => {
         const plan = getPlanLabel(u);
         return `<div style="display:flex;align-items:center;gap:0.75rem;padding:0.6rem 1.5rem;border-bottom:1px solid var(--border)">
-            <div class="user-avatar-sm" style="background:${avatarColor(u.uid)}">${getInitials(u.displayName||u.email)}</div>
+            <div class="user-avatar-sm" style="background:${avatarColor(u.uid)}">${tpxEsc(getInitials(u.displayName||u.email))}</div>
             <div style="flex:1;min-width:0">
-                <div style="font-size:0.875rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${u.displayName||'—'}</div>
+                <div style="font-size:0.875rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${tpxEsc(u.displayName||'—')}</div>
                 <div style="font-size:0.75rem;color:var(--text-muted)">${formatDate(u.createdAt)}</div>
             </div>
             <span class="badge ${plan.cls}">${plan.label}</span>
@@ -1971,10 +1987,6 @@ const BACKUP_PRODUCTS = {
 // fonctionne comme avant.
 
 // Texte à afficher dans le bilan : échappé (les noms viennent de l'utilisateur).
-function tpxEsc(s) {
-    return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-}
-
 // Une note a-t-elle un contenu ? Analyse par expressions régulières UNIQUEMENT : le
 // HTML vient de l'utilisateur, il ne doit jamais être interprété par cette page
 // (une image piégée <img onerror=…> s'exécuterait même dans un élément détaché).
@@ -2280,7 +2292,7 @@ window.searchBackup = async function() {
         const userData = userSnap.exists() ? userSnap.data() : null;
         renderBackupResult(uid, userData, perProduct);
     } catch (e) {
-        document.getElementById('backup-result-area').innerHTML = `<div class="alert alert-danger"><i class="fas fa-times-circle"></i> Erreur : ${e.message}</div>`;
+        document.getElementById('backup-result-area').innerHTML = `<div class="alert alert-danger"><i class="fas fa-times-circle"></i> Erreur : ${tpxEsc(e.message)}</div>`;
     } finally {
         btn.disabled = false;
         btn.innerHTML = '<i class="fas fa-search"></i> Charger les sauvegardes';
@@ -2294,8 +2306,8 @@ function renderBackupResult(uid, user, perProduct) {
     if (user) {
         html += `<div class="alert alert-info" style="margin-bottom:1rem">
             <i class="fas fa-user"></i>
-            <strong>${user.displayName || '?'}</strong> — ${user.email || '?'}
-            <span style="margin-left:1rem;font-size:0.75rem;color:var(--text-muted)">UID: ${uid}</span>
+            <strong>${tpxEsc(user.displayName || '?')}</strong> — ${tpxEsc(user.email || '?')}
+            <span style="margin-left:1rem;font-size:0.75rem;color:var(--text-muted)">UID: ${tpxEsc(uid)}</span>
         </div>`;
     }
 
@@ -2366,10 +2378,10 @@ function renderBackupResult(uid, user, perProduct) {
 
 function renderBackupCard({ uid, product, source, versionId, title, date, items, itemsLabel, details, hasData, isManual, extrasHtml }) {
     const itemsHtml = items != null
-        ? `<div class="backup-meta-item"><div class="backup-meta-label">${itemsLabel || 'Éléments'}</div><div class="backup-meta-value blue">${items}</div></div>`
+        ? `<div class="backup-meta-item"><div class="backup-meta-label">${itemsLabel || 'Éléments'}</div><div class="backup-meta-value blue">${tpxEsc(items)}</div></div>`
         : '';
     const manualBadge = isManual ? '<span class="badge badge-premium" style="font-size:0.65rem">Manuelle</span>' : '';
-    const vId = versionId ? `, '${versionId}'` : '';
+    const vId = versionId ? `, ${tpxArg(versionId)}` : '';
 
     return `<div class="backup-info-card">
         <div class="backup-info-header">
@@ -2384,11 +2396,11 @@ function renderBackupCard({ uid, product, source, versionId, title, date, items,
                 <div class="backup-meta-value green" style="font-size:0.875rem">${formatDateTime(date)}</div>
             </div>
             ${itemsHtml}
-            ${details ? `<div class="backup-meta-item"><div class="backup-meta-label">Matières</div><div class="backup-meta-value blue">${details.specialties||'—'}</div></div>` : ''}
+            ${details ? `<div class="backup-meta-item"><div class="backup-meta-label">Matières</div><div class="backup-meta-value blue">${tpxEsc(details.specialties||'—')}</div></div>` : ''}
         </div>
         ${extrasHtml || ''}
         ${hasData ? `<div class="backup-actions">
-            <button class="btn btn-success" onclick="confirmRestore('${uid}', '${product}', '${source}'${vId})">
+            <button class="btn btn-success" onclick="confirmRestore(${tpxArg(uid)}, '${product}', '${source}'${vId})">
                 <i class="fas fa-undo-alt"></i> Restaurer cette version
             </button>
         </div>` : ''}
@@ -2401,7 +2413,7 @@ window.confirmRestore = function(uid, product, source, versionId) {
     const cfg = BACKUP_PRODUCTS[product];
     confirmAction(
         '⚠️ Restaurer la sauvegarde',
-        `Restaurer le planning ${cfg.label} de <strong>${name}</strong> à partir de cette version ?<br><br>` +
+        `Restaurer le planning ${cfg.label} de <strong>${tpxEsc(name)}</strong> à partir de cette version ?<br><br>` +
         `• <strong>Remplacés</strong> par la version : ${cfg.planningLabel.toLowerCase()} (collection <code>${cfg.targetDoc}</code>).<br>` +
         `• <strong>Complétés seulement</strong>, s'ils sont dans la sauvegarde : programme sur-mesure, catalogues personnalisés (ressources, supports, types…), notes et cahiers d'erreurs — ce qui manque (ou est vide) revient, rien d'existant n'est modifié ni retiré.<br><br>` +
         `L'abonnement et le compte ne sont pas touchés. Action irréversible.`,
@@ -2722,7 +2734,7 @@ window.toast = function(msg, type = 'success') {
     const container = document.getElementById('toast-container');
     const el = document.createElement('div');
     el.className = `toast ${type}`;
-    el.innerHTML = `<i class="fas ${icons[type]||icons.success}"></i><span>${msg}</span>`;
+    el.innerHTML = `<i class="fas ${icons[type]||icons.success}"></i><span>${tpxEsc(msg)}</span>`;
     container.appendChild(el);
     setTimeout(() => { el.style.opacity = '0'; el.style.transform = 'translateX(20px)'; el.style.transition = '0.3s'; setTimeout(() => el.remove(), 300); }, 3500);
 };
