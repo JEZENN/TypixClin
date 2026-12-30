@@ -45397,7 +45397,7 @@ function _fbRenderMessages() {
     const replies = [];
     for (const fb of _fbMsgAllData) {
         for (const r of normalizeFeedbackReplies(fb)) {
-            replies.push({ text: r.text, ts: r.ts, fbDate: fb.createdAt || '', fbType: fb.type || '', fbNote: fb.note || 0, fbMessage: fb.message || '', source: fb.source || '' });
+            replies.push({ text: r.text, ts: r.ts, fbDate: fb.createdAt || '', fbType: fb.type || '', fbNote: fb.note || 0, fbMessage: fb.message || '', source: fb.source || '', direct: fb.fromAdmin === true });
         }
     }
     if (!replies.length) {
@@ -45413,12 +45413,12 @@ function _fbRenderMessages() {
         const stars = r.fbNote ? '<span style="color:#f59e0b;font-size:0.7rem;">' + '★'.repeat(r.fbNote) + '☆'.repeat(Math.max(0,5-r.fbNote)) + '</span>' : '';
         const srcTag = r.source ? '<span style="background:rgba(139,92,246,0.12);color:#7c3aed;padding:0.1rem 0.4rem;border-radius:0.3rem;font-size:0.6rem;font-weight:700;margin-left:4px;">' + _fbEscape(r.source) + '</span>' : '';
         html += '<div class="fb-reply-card">' +
-            '<div class="fb-reply-feedback-date"><i class="fas fa-calendar-alt"></i> En réponse à votre feedback' + (fbDate ? ' du ' + fbDate : '') + ' ' + typeLabel + ' ' + stars + '</div>' +
+            '<div class="fb-reply-feedback-date">' + (r.direct ? '<i class="fas fa-envelope"></i> Message de TypixClin' : '<i class="fas fa-calendar-alt"></i> En réponse à votre feedback' + (fbDate ? ' du ' + fbDate : '') + ' ' + typeLabel + ' ' + stars) + '</div>' +
             (r.fbMessage ? '<div class="fb-reply-feedback-quote">"' + _fbEscape(r.fbMessage) + '"</div>' : '') +
             '<div class="fb-reply-separator"></div>' +
             '<div class="fb-reply-msg">' +
-                '<div class="fb-reply-from"><i class="fas fa-reply"></i> Réponse</div>' +
-                '<span>' + _fbEscape(r.text) + '</span>' +
+                (r.direct ? '' : '<div class="fb-reply-from"><i class="fas fa-reply"></i> Réponse</div>') +
+                '<span style="white-space:pre-line">' + _fbEscape(r.text) + '</span>' +
                 (rDate ? '<span class="fb-reply-msg-meta"><i class="fas fa-clock"></i> ' + rDate + '</span>' : '') +
             '</div>' +
         '</div>';

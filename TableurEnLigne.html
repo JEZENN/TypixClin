@@ -48176,7 +48176,7 @@ function _renderMessages(feedbacks) {
             allReplies.push({
                 text: r.text || r.message || '', sentAt: r.sentAt || '',
                 fbDate: fb.createdAt || '', fbType: fb.type || '',
-                fbNote: fb.note || 0, fbMessage: fb.message || ''
+                fbNote: fb.note || 0, fbMessage: fb.message || '', direct: fb.fromAdmin === true
             });
         }
     }
@@ -48192,12 +48192,12 @@ function _renderMessages(feedbacks) {
         const typeLabel = r.fbType ? `<span style="text-transform:capitalize;background:rgba(59,130,246,0.1);color:#2563eb;padding:0.1rem 0.4rem;border-radius:0.3rem;font-size:0.65rem;font-weight:700;">${r.fbType}</span>` : '';
         const starsHtml = r.fbNote ? `<span style="color:#f59e0b;font-size:0.7rem;">${'★'.repeat(r.fbNote)}${'☆'.repeat(5-r.fbNote)}</span>` : '';
         html += `<div class="fb-reply-card">
-            <div class="fb-reply-feedback-date"><i class="fas fa-calendar-alt"></i> En réponse à votre feedback du ${fbDate} ${typeLabel} ${starsHtml}</div>
+            <div class="fb-reply-feedback-date">${r.direct ? '<i class="fas fa-envelope"></i> Message de TypixClin' : `<i class="fas fa-calendar-alt"></i> En réponse à votre feedback du ${fbDate} ${typeLabel} ${starsHtml}`}</div>
             ${r.fbMessage ? `<div class="fb-reply-feedback-quote">"${r.fbMessage}"</div>` : ''}
             <div class="fb-reply-separator"></div>
             <div class="fb-reply-msg">
-                <div class="fb-reply-from"><i class="fas fa-reply"></i> Réponse</div>
-                <span>${r.text}</span>
+                ${r.direct ? '' : '<div class="fb-reply-from"><i class="fas fa-reply"></i> Réponse</div>'}
+                <span style="white-space:pre-line">${String(r.text).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]))}</span>
                 ${rDate ? `<span class="fb-reply-msg-meta"><i class="fas fa-clock"></i> ${rDate}</span>` : ''}
             </div>
         </div>`;
