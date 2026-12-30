@@ -42851,6 +42851,51 @@ const referralEnsureCodeCall = async () => {
     return _tpxFunctionsMod.httpsCallable(functions, 'referralEnsureCode')();
 };
 
+/* Nom et identifiant court des autres utilisateurs : fournis par le serveur (friendsLookup), une fiche users/ n'étant
+   lisible que par son propriétaire. Gardés sur l'appareil pour un affichage immédiat, rafraîchis après 24 h. */
+const _tpxFriendsLookup = async (data) => {
+    if (!_tpxFunctionsMod) _tpxFunctionsMod = await import("https://www.gstatic.com/firebasejs/10.7.1/firebase-functions.js");
+    const r = await _tpxFunctionsMod.httpsCallable(_tpxFunctionsMod.getFunctions(app, 'europe-west1'), 'friendsLookup', { timeout: 15000 })(data);
+    return (r && r.data) || {};
+};
+const _tpxAmisEnCours = new Map(), _tpxAmisAbsents = new Map();   /* sans réponse : pas de nouvelle demande avant une minute */
+let _tpxAmisMem = { uid: '', c: {} };
+function _tpxAmis() {
+    const uid = auth.currentUser ? auth.currentUser.uid : '';
+    if (_tpxAmisMem.uid !== uid) {
+        let c = null; try { c = uid && JSON.parse(localStorage.getItem('tpx_amis_' + uid)); } catch (e) {}
+        _tpxAmisMem = { uid, c: c || {} };
+    }
+    return _tpxAmisMem.c;
+}
+function _tpxAmisGarder(profils, uid) {
+    if (!auth.currentUser || auth.currentUser.uid !== uid) return;
+    const c = _tpxAmis(), now = Date.now();
+    Object.keys(c).forEach((u) => { if (!c[u] || !(now - c[u].t < 30 * 86400000)) delete c[u]; });
+    Object.keys(profils).forEach((u) => { c[u] = { n: profils[u].displayName, s: profils[u].shortId, t: now }; });
+    try { localStorage.setItem('tpx_amis_' + uid, JSON.stringify(c)); } catch (e) {}
+}
+async function tpxFriendProfiles(uids) {
+    const liste = [...new Set(uids || [])].filter(Boolean), out = {}, now = Date.now(), c = _tpxAmis(), moi = _tpxAmisMem.uid;
+    if (!moi || !liste.length) return out;
+    const demander = liste.filter((u) => !(c[u] && now - c[u].t < 86400000) && !_tpxAmisEnCours.has(u) && !(now - (_tpxAmisAbsents.get(u) || 0) < 60000));
+    if (demander.length) {
+        const appel = _tpxFriendsLookup({ uids: demander })
+            .then((r) => _tpxAmisGarder(r.profiles || {}, moi))
+            .catch((e) => { console.warn('[Amis] profils indisponibles :', e && e.code); })
+            .finally(() => demander.forEach((u) => { _tpxAmisEnCours.delete(u); if (!c[u] || now - c[u].t >= 86400000) _tpxAmisAbsents.set(u, Date.now()); }));
+        demander.forEach((u) => _tpxAmisEnCours.set(u, appel));
+    }
+    await Promise.all(liste.filter((u) => !c[u] && _tpxAmisEnCours.has(u)).map((u) => _tpxAmisEnCours.get(u)));
+    liste.forEach((u) => { if (c[u]) out[u] = { displayName: c[u].n || 'Utilisateur', shortId: c[u].s || u.substring(0, 4) }; });
+    return out;
+}
+async function tpxFriendSearch(shortId) {
+    const moi = auth.currentUser && auth.currentUser.uid, r = await _tpxFriendsLookup({ shortId });
+    if (r.found) _tpxAmisGarder({ [r.found.uid]: r.found }, moi);
+    return r.found || null;
+}
+
 /* Parrainage : un filleul resté connecté depuis son inscription (e-mail vérifié ensuite) ne repasse jamais
    par le formulaire de connexion, qui seul le faisait compter. Une fois par compte et par appareil, peu après
    l'arrivée, le serveur est prié de le compter ; sans effet sans parrain ou s'il l'est déjà. */
@@ -45450,17 +45495,17 @@ window.startFriendsListener = function (uid) {
         if (!snap.exists()) return;
         const d = snap.data();
         _friendsData = { friends: d.friends || [], requestsReceived: d.friendRequestsReceived || [], requestsSent: d.friendRequestsSent || [] };
-        await hydrateFriendInfos([..._friendsData.friends, ..._friendsData.requestsReceived, ..._friendsData.requestsSent]);
-        renderFriendsPanels();
         updateFriendsNotif();
+        renderFriendsPanels();
+        if (await hydrateFriendInfos([..._friendsData.friends, ..._friendsData.requestsReceived, ..._friendsData.requestsSent])) renderFriendsPanels();
     });
 };
 async function hydrateFriendInfos(uids) {
     const missing = [...new Set(uids)].filter(u => u && !_friendsInfoCache[u]);
-    await Promise.all(missing.map(async u => {
-        try { const s = await getDoc(doc(db, 'users', u)); if (s.exists()) { const dd = s.data(); _friendsInfoCache[u] = { displayName: dd.displayName || ('Ami ' + u.substring(0, 4)), shortId: dd.shortId || u.substring(0, 4) }; } }
-        catch (e) {}
-    }));
+    if (!missing.length) return false;
+    const profils = await tpxFriendProfiles(missing);
+    Object.keys(profils).forEach(u => { _friendsInfoCache[u] = profils[u]; });
+    return Object.keys(profils).length > 0;
 }
 function info(uid) { return _friendsInfoCache[uid] || { displayName: 'Utilisateur', shortId: uid.substring(0, 4) }; }
 function updateFriendsNotif() {
@@ -45592,22 +45637,7 @@ window.searchFriendByShortId = async function () {
     const btn = document.getElementById('friends-search-btn');
     if (btn) { btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Recherche…'; btn.disabled = true; }
     try {
-        let found = null;
-        // Stratégie 1 : par champ shortId
-        const q1 = query(collection(db, 'users'), where('shortId', '==', val));
-        const snap1 = await getDocs(q1);
-        snap1.forEach(d => { if (d.id !== (currentUser && currentUser.uid) && !found) found = { uid: d.id, ...d.data() }; });
-        // Stratégie 2 : par préfixe d'uid (comptes sans champ shortId) + on complète le champ au passage
-        if (!found) {
-            const q2 = query(collection(db, 'users'), where('__name__', '>=', val), where('__name__', '<', val + '\uffff'));
-            const snap2 = await getDocs(q2);
-            snap2.forEach(d => {
-                if (d.id !== (currentUser && currentUser.uid) && d.id.substring(0, 4) === val && !found) {
-                    found = { uid: d.id, ...d.data() };
-                    updateDoc(doc(db, 'users', d.id), { shortId: val }).catch(() => {});
-                }
-            });
-        }
+        const found = await tpxFriendSearch(val);
         if (!found) { err.textContent = 'Aucun utilisateur trouvé avec cet identifiant. Vérifiez les majuscules.'; err.classList.add('show'); return; }
         _searchTarget = found;
         document.getElementById('fsr-avatar').textContent = avatarInitialsOf(found.displayName);
@@ -45901,16 +45931,20 @@ window._deleteSentMission = function (missionId) { return _tpxMasquerMission(mis
 function startMissionListeners(uid) {
     if (sentMissionsUnsub) sentMissionsUnsub();
     if (receivedMissionsUnsub) receivedMissionsUnsub();
+    /* identifiants venus d'un autre compte : seuls les caractères attendus passent */
+    const idSur = v => typeof v === 'string' && !/['"<>&\\`]/.test(v);
+    const stationsSures = l => (Array.isArray(l) ? l : []).filter(s => s && idSur(s.sddId))
+        .map(s => ({ ...s, suggestedMode: s.suggestedMode === 'sans_ps' || s.suggestedMode === 'ps_pss' ? s.suggestedMode : null }));
     const toIso = ts => { try { return ts && ts.toDate ? ts.toDate().toISOString() : (ts || new Date().toISOString()); } catch (e) { return new Date().toISOString(); } };
     sentMissionsUnsub = onSnapshot(query(collection(db, 'ecosFriendStationMissions'), where('fromUid', '==', uid)), snap => {
-        _sentMissions = snap.docs.map(d => { const x = d.data(); return { id: d.id, toName: x.toName, status: x.status, stations: x.stations || [], createdAtIso: toIso(x.createdAt) }; })
-            .filter(m => m.status !== 'hidden_sender')
+        _sentMissions = snap.docs.map(d => { const x = d.data(); return { id: d.id, toName: x.toName, status: x.status, stations: stationsSures(x.stations), createdAtIso: toIso(x.createdAt) }; })
+            .filter(m => idSur(m.id) && m.status !== 'hidden_sender')
             .sort((a, b) => b.createdAtIso.localeCompare(a.createdAtIso));
         if (window._onMissionsUpdated) window._onMissionsUpdated();
     }, e => console.warn('[Missions sent]', e));
     receivedMissionsUnsub = onSnapshot(query(collection(db, 'ecosFriendStationMissions'), where('toUid', '==', uid)), snap => {
-        _receivedMissions = snap.docs.map(d => { const x = d.data(); return { id: d.id, fromUid: x.fromUid, fromName: x.fromName, status: x.status, stations: x.stations || [], createdAtIso: toIso(x.createdAt) }; })
-            .filter(m => m.status !== 'hidden_receiver')
+        _receivedMissions = snap.docs.map(d => { const x = d.data(); return { id: d.id, fromUid: x.fromUid, fromName: typeof x.fromName === 'string' ? x.fromName : '', status: x.status, stations: stationsSures(x.stations), createdAtIso: toIso(x.createdAt) }; })
+            .filter(m => idSur(m.id) && m.status !== 'hidden_receiver')
             .sort((a, b) => b.createdAtIso.localeCompare(a.createdAtIso));
         if (window._onMissionsUpdated) window._onMissionsUpdated();
     }, e => console.warn('[Missions recv]', e));
