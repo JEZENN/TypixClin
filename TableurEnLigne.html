@@ -1315,6 +1315,7 @@ html[data-theme="dark"]::-webkit-scrollbar-thumb:hover { background: linear-grad
     text-align: center; max-width: 130px;
 }
 .friends-add-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(139,92,246,0.12); background: var(--white); }
+.friends-add-input:focus::placeholder { color: transparent; }
 [data-theme="dark"] .friends-add-input { background: #0f172a; color: #f1f5f9; border-color: #334155; }
 
 .friends-add-btn {
@@ -16444,7 +16445,11 @@ window.TPXNotesPending = {
 html.tpx-skel #loader, html.tpx-noloader #loader { display: none !important; }   /* tpx-noloader : jamais retirée (l'ancien écran ne réapparaît pas à la fin du squelette) */
 html.tpx-skel #main-content, html.tpx-skel #presentation-section { display: none !important; }
 html.tpx-skel #tpx-skel { display: block; padding: 1.5rem; transition: opacity 0.2s ease; }
-html.tpx-skel.tpx-skel-out #tpx-skel { opacity: 0; }
+/* fin du chargement : la vraie page est déjà en place dessous ; chaque bloc du squelette s'efface pendant que le vrai bloc apparaît */
+html.tpx-skel-cale :is(.app-nav, #global-todo-btn, .app-page.active .filter-bar > *, .app-page.active .section-header, .app-page.active .specialty-card, .app-page.active .ecos-spec-card) { opacity: 0 !important; }   /* rien ne dépasse du squelette avant le départ */
+html.tpx-skel-fondu #tpx-skel { display: block; position: absolute; left: 0; right: 0; z-index: 50; pointer-events: none; }
+html.tpx-skel-fondu .tpx-sk-section { background: transparent; border-color: transparent; }
+html.tpx-skel-fondu :is(.tpx-sk-head, .tpx-sk-stitle) { background: var(--white); }
 html.tpx-skel-in #main-content { animation: tpxSkelIn 0.35s ease both; }
 @keyframes tpxSkelIn { from { opacity: 0; } to { opacity: 1; } }
 .tpx-sk { display: block; border-radius: 8px; background: linear-gradient(90deg, var(--gray-200) 25%, var(--gray-100) 37%, var(--gray-200) 63%); background-size: 400% 100%; animation: tpxSkBg 1.4s ease infinite; }
@@ -17519,12 +17524,39 @@ html[data-tpx-noel] .loader-logo::before { border-color: rgba(34, 165, 90, .28);
     function finish() {
         if (done) return; done = true;
         if (!html.classList.contains('tpx-skel')) { drop(); return; }
-        html.classList.add('tpx-skel-out');
-        setTimeout(function () {
-            html.classList.remove('tpx-skel', 'tpx-skel-out', 'tpx-skel-pres'); html.classList.add('tpx-skel-in'); drop();
-            relayout(); requestAnimationFrame(relayout); setTimeout(relayout, 120);
-            setTimeout(function () { html.classList.remove('tpx-skel-in'); }, 400);
-        }, 200);
+        var sk = document.getElementById('tpx-skel'), calme = false;
+        try { calme = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+        var fondu = !!sk && !calme && typeof sk.animate === 'function' && sk.getBoundingClientRect().height > 0;
+        if (fondu) sk.style.padding = getComputedStyle(sk).padding;
+        html.classList.add(fondu ? 'tpx-skel-fondu' : 'tpx-skel-in');
+        if (fondu) html.classList.add('tpx-skel-cale');
+        html.classList.remove('tpx-skel', 'tpx-skel-pres');
+        if (!fondu) drop();
+        relayout(); requestAnimationFrame(relayout); setTimeout(relayout, 120);
+        if (!fondu) { setTimeout(function () { html.classList.remove('tpx-skel-in'); }, 400); return; }
+        var vrais = [], veille = null, fini = function () { if (veille) veille.disconnect(); html.classList.remove('tpx-skel-fondu', 'tpx-skel-cale'); drop(); vrais.forEach(function (a) { try { a.cancel(); } catch (e) {} }); }, secours = setTimeout(fini, 4000);
+        /* départ après le dernier recalage (120 ms), une fois la vraie page peinte sous le squelette */
+        setTimeout(function () { var avant = 0, calmes = 0, limite = Date.now() + 1500; requestAnimationFrame(function pret(t) {   /* page encore occupée à se dessiner : on attend trois images fluides */
+            calmes = avant && t - avant < 50 ? calmes + 1 : 0; avant = t;
+            if (calmes < 3 && Date.now() < limite) { requestAnimationFrame(pret); return; }
+            try {
+                var h = window.innerHeight || 800, w = window.innerWidth || 1200, attente = [];
+                var animer = function (el, de, vers) {   /* même calcul des deux côtés : le vrai bloc et celui du squelette, au même endroit, partent ensemble */
+                    var q = el.getBoundingClientRect();
+                    var ordre = Math.max(0, Math.min(1, (q.top / h) * 0.75 + (q.left / w) * 0.25));
+                    return el.animate([{ opacity: de }, { opacity: vers }], { duration: 380, delay: Math.round(ordre * 260), easing: 'ease-in-out', fill: 'both' });
+                };
+                var t0 = null, vus = [], poser = function () {   /* un bloc redessiné pendant le fondu le reprend au même point */
+                    document.querySelectorAll('.app-nav, #global-todo-btn, .app-page.active .filter-bar > *, .app-page.active .section-header, .app-page.active .specialty-card, .app-page.active .ecos-spec-card').forEach(function (el) { if (vus.indexOf(el) >= 0 || !el.offsetWidth) return; vus.push(el); var a = animer(el, 0, 1); if (t0 !== null) a.startTime = t0; vrais.push(a); });
+                };
+                poser();
+                sk.querySelectorAll('.tpx-sk-navbar, .tpx-sk-todo, .tpx-sk-tools > .tpx-sk, .tpx-sk-head, .tpx-sk-stitle, .tpx-sk-card').forEach(function (el) { var a = animer(el, 1, 0); vrais.push(a); attente.push(a.finished); });
+                t0 = document.timeline.currentTime; vrais.forEach(function (a) { a.startTime = t0; });
+                if (window.MutationObserver) { veille = new MutationObserver(poser); veille.observe(document.getElementById('main-content'), { childList: true, subtree: true }); }
+                html.classList.remove('tpx-skel-cale');
+                Promise.all(attente).then(function () { clearTimeout(secours); fini(); }, fini);
+            } catch (e) { fini(); }
+        }); }, 130);
     }
     window.tpxSkelReady = function (what) {
         try {
