@@ -16544,6 +16544,112 @@ html.tpx-skel { overflow-y: scroll; }
 <script id="tpx-skel-early">document.documentElement.classList.add('tpx-skel', 'tpx-noloader');   /* squelette à chaque ouverture (plus jamais l'ancien écran) */
 /* appareil non connecté (ou jamais connecté) : squelette de la page de présentation ; retour de la page de connexion : tableur */
 try { if (localStorage.getItem('tpx_skel_auth') !== '1' && (document.referrer || '').indexOf('/auth.html') < 0) document.documentElement.classList.add('tpx-skel-pres'); } catch (e) { document.documentElement.classList.add('tpx-skel-pres'); }</script>
+<script id="tpx-dock-early">/* Barre des pages : en verre (en bas de l'écran) ou classique (en haut de la page). Sans choix enregistré : classique. */
+(function () { try {
+    var n = navigator, u = n.userAgent || '', h = document.documentElement, m = function (q) { return !!(window.matchMedia && window.matchMedia(q).matches); };
+    var lu = function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } };
+    var apple = /iPhone|iPad|iPod/.test(u) || (/Macintosh/.test(u) && n.maxTouchPoints > 1);
+    var tac = apple || /Android/.test(u) || (!/Windows|CrOS|Macintosh/.test(u) && m('(hover: none) and (pointer: coarse)'));
+    if (tac) h.classList.add('tpx-tac');
+    if (lu(tac ? 'tpx-barre-tactile' : 'tpx-barre-pc') === 'verre') h.classList.add('tpx-verre');
+    var t = lu('tpx-barre-transparence'); if (t === 'discret' || t === 'fort') h.setAttribute('data-verre', t);
+    if (n.deviceMemory && n.deviceMemory <= 2) h.classList.add('tpx-dk-leger');   /* petit appareil : fond plein, sans flou */
+} catch (e) {} })();</script>
+<style id="tpx-dock-css">
+/* ═══ Barre des pages en verre, en bas (html.tpx-verre uniquement) ═══
+   La barre d'origine reste dans la page, sans hauteur ni affichage : les clics, l'onglet actif et les défilements s'appuient toujours sur elle. */
+html.tpx-verre :is(.edn-nav-row, .app-nav-row), html.tpx-verre .container > .app-nav { height: 0 !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; border: 0 !important; overflow: hidden !important; visibility: hidden !important; }
+html.tpx-verre .tpx-sk-nav { display: none !important; }
+html.tpx-verre { --dk-h: 66px; --dk-bas: max(14px, env(safe-area-inset-bottom, 0px)); --dk-place: calc(var(--dk-h) + var(--dk-bas) + 12px);
+    --dk-c1: 255, 255, 255; --dk-c2: 255, 255, 255; --dk-a1: .7; --dk-a2: .5; --dk-s1: .72; --dk-s2: .66; --dk-flou: 14px; --dk-hi: rgba(255, 255, 255, .95); --dk-lo: rgba(255, 255, 255, .35); --dk-bord: rgba(30, 58, 138, .17); --dk-ombre: rgba(30, 58, 138, .28);
+    --dk-plein: #fff; --dk-txt: #1f2937; --dk-b1: rgba(59, 115, 240, .94); --dk-b2: rgba(29, 78, 216, .96); --dk-bo: rgba(29, 78, 216, .55); }
+/* transparence choisie dans les Paramètres (moyenne par défaut) ; a = teinte claire, s = teinte sombre */
+html.tpx-verre[data-verre="discret"] { --dk-a1: .94; --dk-a2: .88; --dk-s1: .94; --dk-s2: .9; --dk-flou: 18px; }
+html.tpx-verre[data-verre="fort"] { --dk-a1: .44; --dk-a2: .26; --dk-s1: .5; --dk-s2: .4; --dk-flou: 7px; }
+html.tpx-verre[data-theme="dark"] { --dk-c1: 36, 48, 74; --dk-c2: 20, 29, 49; --dk-a1: var(--dk-s1); --dk-a2: var(--dk-s2); --dk-hi: rgba(255, 255, 255, .34); --dk-lo: rgba(255, 255, 255, .08); --dk-bord: rgba(0, 0, 0, .45); --dk-ombre: rgba(0, 0, 0, .6);
+    --dk-plein: #1e293b; --dk-txt: #e5eaf3; }
+html.tpx-verre[data-theme="pastel"] { --dk-c1: 251, 249, 244; --dk-c2: 247, 244, 237; --dk-bord: rgba(98, 90, 76, .18); --dk-ombre: rgba(88, 80, 66, .28);
+    --dk-plein: #fbf9f4; --dk-txt: #4a453d; --dk-b1: rgba(93, 125, 184, .96); --dk-b2: rgba(74, 104, 162, .97); --dk-bo: rgba(74, 104, 162, .45); }
+html.tpx-verre.tpx-dk-on { scroll-padding-bottom: var(--dk-place); }
+html.tpx-verre.tpx-dk-on .footer { padding-bottom: calc(1.5rem + var(--dk-place)); }
+
+#tpx-dock { position: fixed; z-index: 98; --dk-place-l: calc(100vw - var(--dk-sb, 0px)); --dk-w: min(540px, var(--dk-place-l) - 20px); left: calc((var(--dk-place-l) - var(--dk-w)) / 2); bottom: var(--dk-bas); margin: 0; box-sizing: border-box; width: var(--dk-w); height: var(--dk-h); display: flex; gap: 8px;
+    font-family: var(--font-body, inherit); transform-origin: 50% 100%; will-change: transform; contain: layout style; transition: transform .36s cubic-bezier(.3, .8, .3, 1), visibility 0s;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+html:not(.tpx-verre) #tpx-dock { display: none; }
+#tpx-dock.is-petit { transform: scale(.82); }
+/* au-dessus du pied de page sombre, la barre prend la teinte sombre pour rester lisible */
+#tpx-dock.is-sombre { --dk-txt: #e5eaf3; --dk-plein: #1e293b; --dk-hi: rgba(255, 255, 255, .34); --dk-lo: rgba(255, 255, 255, .08); --dk-bord: rgba(255, 255, 255, .1); --dk-ombre: rgba(0, 0, 0, .6); }
+#tpx-dock.is-cache { transform: translateY(calc(100% + var(--dk-bas) + 16px)); visibility: hidden; transition: transform .28s ease-in, visibility 0s .28s; }
+#tpx-dock button { margin: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.tpx-dk-tabs { position: relative; flex: 1 1 0; min-width: 0; border-radius: 33px; }
+/* flou porté par une couche à part, de taille fixe : la barre change d'échelle sans qu'il soit recalculé à une autre taille */
+.tpx-dk-verre { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; overflow: hidden; -webkit-backdrop-filter: blur(var(--dk-flou)) saturate(1.8); backdrop-filter: blur(var(--dk-flou)) saturate(1.8);
+    box-shadow: 0 0 0 1px var(--dk-bord), 0 14px 34px -12px var(--dk-ombre); }
+.tpx-dk-verre::before, .tpx-dk-verre::after { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: linear-gradient(180deg, rgba(var(--dk-c1), var(--dk-a1)), rgba(var(--dk-c2), var(--dk-a2))); transition: opacity .25s ease; }
+.tpx-dk-verre::after { background: linear-gradient(180deg, rgba(36, 48, 74, var(--dk-s1)), rgba(20, 29, 49, var(--dk-s2))); opacity: 0; }
+#tpx-dock.is-sombre .tpx-dk-verre::before { opacity: 0; } #tpx-dock.is-sombre .tpx-dk-verre::after { opacity: 1; }
+.tpx-dk-piste { position: absolute; inset: 5px; display: flex; touch-action: none; }
+.tpx-dk-piste::before { content: ''; position: absolute; inset: -5px; border-radius: 33px; pointer-events: none; box-shadow: inset 0 1px 0 var(--dk-hi), inset 1px 0 0 var(--dk-lo), inset 0 -1px 0 var(--dk-lo), inset 0 -12px 18px -14px var(--dk-hi); }   /* reflets, au-dessus de la teinte */
+.tpx-dk-bulle { position: absolute; top: 0; left: 0; width: calc(100% / var(--dk-n, 5)); height: 100%; border-radius: 28px; pointer-events: none; will-change: transform;
+    background: linear-gradient(180deg, var(--dk-b1), var(--dk-b2)); box-shadow: inset 0 1px 1px rgba(255, 255, 255, .7), inset 0 -8px 12px -8px rgba(255, 255, 255, .5), 0 6px 16px -6px var(--dk-bo); }
+#tpx-dock .tpx-dk-b { position: relative; flex: 1 1 0; min-width: 0; padding: 0; border-radius: 28px; color: var(--dk-txt); transition: color .18s ease; }
+#tpx-dock .tpx-dk-b::before { content: ''; position: absolute; inset: -5px 0; }   /* toute la hauteur de la barre est touchable */
+#tpx-dock .tpx-dk-b[hidden] { display: none; }
+#tpx-dock .tpx-dk-b.is-actif { color: #fff; }
+.tpx-dk-b i, .tpx-dk-b span { position: absolute; left: 0; right: 0; text-align: center; transition: transform .36s cubic-bezier(.3, .8, .3, 1), opacity .2s ease; }
+.tpx-dk-b i { top: 10px; font-size: 19px; line-height: 20px; }
+.tpx-dk-b span { bottom: 7px; font-size: 11.5px; font-weight: 600; line-height: 16px; letter-spacing: -.025em; white-space: nowrap; }
+.tpx-dk-b .tpx-dk-long { display: none; }
+#tpx-dock.is-petit .tpx-dk-b i { transform: translateY(8px) scale(1.16); }
+#tpx-dock.is-petit .tpx-dk-b span { opacity: 0; transform: translateY(5px); }
+#tpx-dock .tpx-dk-todo { position: relative; flex: 0 0 var(--dk-h); height: var(--dk-h); padding: 0; border-radius: 33px; color: #fff; font-size: 22px; transition: transform .18s ease;
+    background: linear-gradient(180deg, #8b50f0, #6d28d9); box-shadow: inset 0 1px 1px rgba(255, 255, 255, .75), inset 0 -8px 12px -8px rgba(255, 255, 255, .5), 0 10px 22px -10px rgba(109, 40, 217, .7); }
+#tpx-dock .tpx-dk-todo:active { transform: scale(.93); }
+#tpx-dock .tpx-hn-cnt { top: -4px; right: -3px; min-width: 21px; height: 21px; padding: 0 5px; font-size: 12px; line-height: 21px; box-shadow: 0 1px 4px rgba(0, 0, 0, .3); }
+#tpx-dock .tpx-hn-cnt[hidden] { display: none; }
+#tpx-dock .tpx-td-nj { justify-content: center; box-shadow: 0 1px 4px rgba(0, 0, 0, .3) !important; }
+#tpx-dock button:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+
+/* boutons et messages flottants : au-dessus de la barre */
+html.tpx-verre.tpx-dk-on :is(.back-to-top, .tpx-premium-fab, .tpx-trial-fab, .toast-notification, .trophy-notification.show, .offline-notification.show, #feedback-nudge, .fc-toast, .tg-toast, .tpx-fcs-toast, .tpx-wk-avis, #ecos-toast, #tpx-premium-requis) { bottom: calc(var(--dk-place) + 6px) !important; }
+html.tpx-verre.tpx-dk-on .toast-notification.persist { bottom: calc(var(--dk-place) + 70px) !important; }
+
+@media (min-width: 700px) {
+    #tpx-dock { --dk-w: min(660px, var(--dk-place-l) - 40px); }
+    .tpx-dk-b span { font-size: 13px; }
+    .tpx-dk-b .tpx-dk-court { display: none; } .tpx-dk-b .tpx-dk-long { display: block; }
+}
+@media (hover: hover) and (pointer: fine) { #tpx-dock .tpx-dk-b:not(.is-actif):hover { color: var(--primary); } #tpx-dock .tpx-dk-todo:hover { filter: brightness(1.08); } }
+@media (min-width: 900px) { html.tpx-verre.tpx-dk-on :is(.back-to-top, .tpx-premium-fab, .tpx-trial-fab) { bottom: 1.6rem !important; } }   /* place libre de chaque côté de la barre */
+@media (max-width: 374px) { #tpx-dock { gap: 6px; --dk-w: calc(var(--dk-place-l) - 12px); } .tpx-dk-b span { font-size: 11px; letter-spacing: -.035em; } #tpx-dock.is-petit { transform: scale(.88); } }
+@media (max-height: 500px) {   /* téléphone à l'horizontale : icônes seules */
+    html.tpx-verre { --dk-h: 50px; --dk-bas: max(8px, env(safe-area-inset-bottom, 0px)); }
+    #tpx-dock { --dk-w: min(460px, var(--dk-place-l) - 20px); } .tpx-dk-b i { top: 10px; } .tpx-dk-b span { opacity: 0; }
+    #tpx-dock.is-petit .tpx-dk-b i { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) { #tpx-dock, #tpx-dock * { transition-duration: 0s !important; transition-delay: 0s !important; } }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) { .tpx-dk-verre::before, .tpx-dk-verre::after { display: none; } .tpx-dk-verre { background: var(--dk-plein); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .tpx-dk-verre::before, .tpx-dk-verre::after { display: none; } .tpx-dk-verre { background: var(--dk-plein); } }
+html.tpx-dk-leger .tpx-dk-verre::before, html.tpx-dk-leger .tpx-dk-verre::after { display: none; }
+html.tpx-dk-leger .tpx-dk-verre { background: var(--dk-plein); -webkit-backdrop-filter: none; backdrop-filter: none; }
+@media print { #tpx-dock { display: none; } }
+
+/* ═══ Paramètres, rubrique Design : carte « Barre de navigation » ═══ */
+.tpx-barre-sst { margin: 1rem 0 .6rem; font-size: .86rem; font-weight: 700; color: var(--gray-700); }
+.tpx-barre-set [hidden] { display: none !important; }
+.tpx-barre-prev { position: relative; display: block; height: 64px; border-radius: 7px; overflow: hidden; border: 1px solid var(--gray-200); background: var(--gray-50); }
+.tpx-barre-prev i { position: absolute; display: block; }
+.tpx-barre-prev .l { left: 8px; right: 8px; height: 11px; border-radius: 4px; background: var(--gray-200); }
+.tpx-barre-prev .h { left: 8px; right: 8px; top: 8px; height: 13px; border-radius: 5px; background: var(--white, #fff); box-shadow: 0 0 0 1px var(--gray-200); }
+.tpx-barre-prev .h::before, .tpx-barre-prev .v::before { content: ''; position: absolute; left: 2px; top: 2px; bottom: 2px; width: 30%; border-radius: inherit; background: var(--primary); }
+.tpx-barre-prev .v { left: 12%; right: 12%; bottom: 7px; height: 18px; border-radius: 9px; background: rgba(var(--pv, 255, 255, 255), var(--pa, .6)); box-shadow: 0 0 0 1px rgba(30, 58, 138, .2), 0 4px 10px -3px rgba(30, 58, 138, .35), inset 0 1px 0 rgba(255, 255, 255, .8); -webkit-backdrop-filter: blur(var(--pf, 3px)); backdrop-filter: blur(var(--pf, 3px)); }
+[data-theme="dark"] .tpx-barre-prev { background: rgba(255, 255, 255, .04); --pv: 30, 41, 66; }
+[data-theme="dark"] .tpx-barre-prev .v { box-shadow: 0 0 0 1px rgba(255, 255, 255, .16), 0 4px 10px -3px rgba(0, 0, 0, .6); }
+.tpx-barre-prev .c { bottom: 3px; width: 24%; height: 27px; border-radius: 5px; }
+.tpx-barre-prev .c1 { left: 9%; background: #f97316; } .tpx-barre-prev .c2 { left: 38%; background: #10b981; } .tpx-barre-prev .c3 { left: 67%; background: #ec4899; }
+@media (max-width: 560px) { .tpx-barre-prev { grid-row: 1 / span 2; height: 46px; } .tpx-barre-transp .tpx-theme-name { grid-row: 1 / span 2; align-self: center; } .tpx-barre-prev .l3 { display: none; } }
+</style>
 <style id="tpx-hd-css">
 /* En-tête compact : plus de bandeau titre / bienvenue ; il ne reste que l'espace du header fixe */
 .page-header { padding: var(--header-height) 0 0 !important; background: none !important; min-height: 0 !important; }
@@ -22941,7 +23047,7 @@ body.tours-compact #sort-specialty-dropdown .custom-select-option[data-value="ti
         }
         var acc = null;
         for (var i = 0; i < body.children.length; i++) { if (body.children[i].classList.contains('tpx-acc-card')) acc = body.children[i]; }
-        var prev = function (x) { while (x && (x.id === 'tpx-theme-settings' || x.id === 'tpx-font-settings')) x = x.previousElementSibling; return x; };   /* les cartes « Thème » et « Police » suivent celle-ci */
+        var prev = function (x) { while (x && (x.id === 'tpx-theme-settings' || x.id === 'tpx-font-settings' || x.id === 'tpx-barre-settings')) x = x.previousElementSibling; return x; };   /* les cartes « Thème » et « Police » suivent celle-ci */
         if (acc) { if (prev(acc.previousElementSibling) !== card) body.insertBefore(card, acc); }
         else if (prev(body.lastElementChild) !== card) body.appendChild(card);
     }
@@ -24708,6 +24814,7 @@ function applyUserSettings(data) {
 
     // 🔤 Police d'écriture (carte « Police d'écriture » des Paramètres)
     if (data.font && typeof window.tpxApplyFont === 'function') window.tpxApplyFont(data.font, false);
+    if (window.tpxBarre) window.tpxBarre.appliquer(data);   // barre de navigation
     if (window.tpxCols) window.tpxCols.distant(data);   // ordre des colonnes
     if (data.planningVueEdn && window.tpxWk && typeof window.tpxWk.defaut === 'function') window.tpxWk.defaut(data.planningVueEdn);   // planning : mode par défaut
 
@@ -25382,7 +25489,7 @@ banner.innerHTML = `
 
 // Afficher message premium requis (sans bloquer l'accès aux données)
 function showPremiumRequiredMessage() {
-    const banner = document.createElement('div');
+    const banner = document.createElement('div'); banner.id = 'tpx-premium-requis';
     banner.style.cssText = `
         position: fixed;
         bottom: 20px;
@@ -40170,6 +40277,26 @@ body.tc-kb-open-phone .flash-expand-btn {
         </div>
         <div class="whats-new-modal-body">
 
+            <!-- ══════════════ JANVIER 2027 ══════════════ -->
+            <span class="whats-new-version-tag"><i class="fas fa-tag"></i> Mise à jour — Janvier 2027</span>
+
+            <div class="whats-new-section">
+                <div class="whats-new-section-icon blue">
+                    <i class="fas fa-droplet"></i>
+                </div>
+                <div class="whats-new-section-text">
+                    <h4>Nouvelle barre de navigation</h4>
+                    <p>
+                        Changement possible dans <strong>Paramètres → Design</strong>.
+                    </p>
+                </div>
+            </div>
+
+            <!-- ── Séparateur ── -->
+            <div class="whats-new-divider">
+                <span class="whats-new-divider-label"><i class="fas fa-history"></i> Mises à jour précédentes</span>
+            </div>
+
             <!-- ══════════════ DÉCEMBRE 2026 ══════════════ -->
             <span class="whats-new-version-tag"><i class="fas fa-tag"></i> Mise à jour — Décembre 2026</span>
 
@@ -40210,11 +40337,6 @@ body.tc-kb-open-phone .flash-expand-btn {
                         et cochez-en une ou plusieurs lignes : elles s’ajoutent directement à votre planning, à la suite.
                     </p>
                 </div>
-            </div>
-
-            <!-- ── Séparateur ── -->
-            <div class="whats-new-divider">
-                <span class="whats-new-divider-label"><i class="fas fa-history"></i> Mises à jour précédentes</span>
             </div>
 
             <!-- ══════════════ NOVEMBRE 2026 ══════════════ -->
@@ -51544,8 +51666,9 @@ window._applyItemPriority = function(priority, specialtyId, fc) {
     // v11 -> v12 — section « Novembre 2026 » (vue Par item, flashcards personnalisables) ajoutée en tête, Octobre passe dans les mises à jour précédentes.
     // v12 -> v14 — entrées « Planning : la vue Semaine » et « Flashcards : importez vos cartes » en tête de Novembre 2026.
     // v15 -> v16 — « Tours : notez aussi vos QCM » en tête de Décembre 2026.
-    var FS_FIELD      = 'whatsNewSeen_v16';
-    var LS_KEY        = 'whatsNew_seen_v16';
+    // v16 -> v17 — section « Janvier 2027 » (barre de navigation en verre) ajoutée en tête, Décembre passe dans les mises à jour précédentes.
+    var FS_FIELD      = 'whatsNewSeen_v17';
+    var LS_KEY        = 'whatsNew_seen_v17';
     var _seenResolved = false; // évite de re-montrer la pastille après résolution
 
     /* ── Animations ── */
@@ -65190,7 +65313,7 @@ html[data-font="round"] .flash-drawer-mode-btn { font-size: 0.66rem; letter-spac
         } else {
             var acc = null;
             for (var i = 0; i < body.children.length; i++) { if (body.children[i].classList.contains('tpx-acc-card')) acc = body.children[i]; }
-            var pv = acc ? acc.previousElementSibling : body.lastElementChild; if (pv && pv.id === 'tpx-font-settings') pv = pv.previousElementSibling;   /* la carte « Police » suit celle-ci */
+            var pv = acc ? acc.previousElementSibling : body.lastElementChild; while (pv && (pv.id === 'tpx-font-settings' || pv.id === 'tpx-barre-settings')) pv = pv.previousElementSibling;   /* la carte « Police » suit celle-ci */
             if (acc) { if (pv !== card) body.insertBefore(card, acc); }
             else if (pv !== card) body.appendChild(card);
         }
@@ -74737,7 +74860,7 @@ body.tg-grid-on #page-items .filter-bar .config-resources-btn { grid-column: 1 /
     'use strict';
     var header, dock, nav, row, state = 'off', busy = null;
     function lessMotion() { try { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; } }
-    function wide() { return !(window.matchMedia && window.matchMedia('(max-width: 767px)').matches); }
+    function wide() { return !document.documentElement.classList.contains('tpx-verre') && !(window.matchMedia && window.matchMedia('(max-width: 767px)').matches); }
     function q(s) { return document.querySelector(s); }
     function build() {
         header = document.getElementById('header'); nav = q('.app-nav'); if (!header || !nav) return false;
@@ -74835,6 +74958,255 @@ body.tg-grid-on #page-items .filter-bar .config-resources-btn { grid-column: 1 /
 })();
 </script>
 <!-- ═══ FIN BARRE DE NAVIGATION DANS LE HEADER ═══ -->
+<!-- ═══ BARRE DES PAGES EN VERRE, EN BAS ═══ -->
+<script id="tpx-dock-js">
+(function () {
+    'use strict';
+    var html = document.documentElement, tactile = html.classList.contains('tpx-tac');
+    var COURT = { stats: 'Accueil', dashboard: 'Spé.', items: 'Items', sdd: 'SDD', entrainements: 'Entraîn.', planning: 'Planning' };
+    var LONG = { stats: 'Tableau de bord', dashboard: 'Spécialités', items: 'Items', sdd: 'Liste des SDD', entrainements: 'Entraînements', planning: 'Planning' };
+    var nav, main, dock, piste, bulle, tabs = [], actif = null, anim = null, petit = false, visible = false, clavier = false, pause = 0, extreme = 0, sb = 0, guet = null;
+    function calme() { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } }
+    function id(s) { return document.getElementById(s); }
+    function reel(b) { return nav.querySelector('.app-nav-btn[data-page="' + b.getAttribute('data-dk') + '"]'); }
+    function vus() { return tabs.filter(function (b) { return !b.hidden; }); }
+
+    function construire() {
+        nav = document.querySelector('.app-nav'); main = id('main-content'); if (!nav || !main) return false;
+        dock = document.createElement('nav'); dock.id = 'tpx-dock'; dock.className = 'is-cache'; dock.setAttribute('aria-label', 'Pages du tableur');
+        var h = '<div class="tpx-dk-tabs"><div class="tpx-dk-verre"></div><div class="tpx-dk-piste"><div class="tpx-dk-bulle"></div>';
+        nav.querySelectorAll('.app-nav-btn[data-page]').forEach(function (b) {
+            var p = b.getAttribute('data-page'), ic = b.querySelector('i'), nom = (b.querySelector('span') || b).textContent.trim();
+            h += '<button type="button" class="tpx-dk-b" data-dk="' + p + '" aria-label="' + nom.replace(/"/g, '&quot;') + '"><i class="' + (ic ? ic.className : 'fas fa-circle') + '" aria-hidden="true"></i>' +
+                '<span class="tpx-dk-court" aria-hidden="true">' + (COURT[p] || nom) + '</span><span class="tpx-dk-long" aria-hidden="true">' + (LONG[p] || nom) + '</span></button>';
+        });
+        dock.innerHTML = h + '</div></div><button type="button" class="tpx-dk-todo" aria-label="Ouvrir la To-Do List"><i class="fas fa-clipboard-check" aria-hidden="true"></i><span class="tpx-hn-cnt" hidden></span></button>';
+        document.body.appendChild(dock);
+        piste = dock.querySelector('.tpx-dk-piste'); bulle = dock.querySelector('.tpx-dk-bulle'); tabs = [].slice.call(dock.querySelectorAll('.tpx-dk-b'));
+        return true;
+    }
+
+    /* ── Onglet actif : la bulle est placée en pourcentage de sa largeur, sans mesurer la page ── */
+    function allumer(b) { tabs.forEach(function (t) { t.classList.toggle('is-actif', t === b); }); }
+    function ou() { var p = piste.getBoundingClientRect(), b = bulle.getBoundingClientRect(); return p.width ? ((b.left + b.width / 2 - p.left) / p.width * vus().length - .5) * 100 : 0; }
+    function choisir(b, sec) {
+        var apres = vus().indexOf(b) * 100; if (apres < 0) return;
+        var avant = sec ? apres : ou(), loin = Math.min(Math.abs(apres - avant) / 100, 3);
+        actif = b; allumer(b);
+        tabs.forEach(function (t) { if (t === b) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current'); });
+        if (anim) { anim.cancel(); anim = null; }
+        bulle.style.transform = 'translateX(' + apres + '%)';
+        if (sec || !visible || loin < .02 || calme() || !bulle.animate) return;
+        anim = bulle.animate([
+            { transform: 'translateX(' + avant + '%) scale(1, 1)', easing: 'cubic-bezier(.4, 0, .6, 1)' },
+            { transform: 'translateX(' + (avant + (apres - avant) * .62) + '%) scale(' + (1 + .1 * loin) + ', .86)', offset: .4, easing: 'cubic-bezier(.2, .7, .3, 1)' },
+            { transform: 'translateX(' + (apres + (apres > avant ? 5 : -5)) + '%) scale(.97, 1.04)', offset: .72, easing: 'ease-in-out' },
+            { transform: 'translateX(' + apres + '%) scale(1, 1)' }], { duration: 430 });
+    }
+    function copier() {   /* onglets masqués, page active et compteur : repris de la barre d'origine */
+        var change = false;
+        tabs.forEach(function (b) { var r = reel(b), c = !r || r.hidden || r.style.display === 'none'; if (b.hidden !== c) { b.hidden = c; change = true; } });
+        var n = String(vus().length); if (bulle.style.getPropertyValue('--dk-n') !== n) bulle.style.setProperty('--dk-n', n);
+        var a = nav.querySelector('.app-nav-btn.active'), b = a && tabs.filter(function (t) { return t.getAttribute('data-dk') === a.getAttribute('data-page'); })[0];
+        if (b && !pause && (b !== actif || change)) choisir(b, change || !actif);
+        var c = id('global-todo-count'), k = dock.querySelector('.tpx-hn-cnt'), t = c ? c.textContent.trim() : '', vu = !!c && c.style.display !== 'none' && t !== '' && t !== '0';
+        if (k.hidden === vu) k.hidden = !vu; if (vu && k.textContent !== t) k.textContent = t;
+    }
+    function aller(b) {
+        var autre = b !== actif; taille(false); clearTimeout(pause);
+        pause = setTimeout(function () { pause = 0; extreme = window.pageYOffset; copier(); }, 480);
+        choisir(b);
+        /* la page change une fois la bulle partie : son glissement ne saute pas pendant le calcul */
+        var fait = false, ouvrir = function () {
+            if (fait) return; fait = true; var r = reel(b); if (!r) return; r.click();
+            if (autre) { var l = nav.closest('.edn-nav-row, .app-nav-row') || nav, y = Math.max(0, l.getBoundingClientRect().top + window.pageYOffset - 80); try { window.scrollTo({ top: y, behavior: 'instant' }); } catch (e) { window.scrollTo(0, y); } }
+        };
+        if (anim && anim.ready && anim.ready.then) anim.ready.then(function () { setTimeout(ouvrir, 0); }, ouvrir);
+        setTimeout(ouvrir, 300);
+    }
+
+    /* ── Barre réduite en descendant, rendue en remontant ── */
+    function taille(p) { if (p === petit) return; petit = p; dock.classList.toggle('is-petit', p); }
+    function defile() {
+        if (!visible) return;
+        var y = Math.max(0, window.pageYOffset);
+        if (pause || y <= 40) { taille(false); extreme = y; return; }
+        if (!petit) { if (y < extreme) extreme = y; else if (y - extreme > 14) { taille(true); extreme = y; } return; }
+        if (y >= extreme) { extreme = y; return; }
+        if (extreme - y > 14) { if (y + window.innerHeight < html.scrollHeight - 2) taille(false); extreme = y; }   /* rebond en bas de page : la barre reste réduite */
+    }
+
+    /* ── Affichée seulement avec le tableur, et jamais pendant une saisie au clavier de l'écran ── */
+    function montrer() {
+        if (!main) main = id('main-content'); if (!main) return;
+        var on = html.classList.contains('tpx-verre') && main.classList.contains('active') && !html.classList.contains('tpx-skel');
+        if (html.classList.contains('tpx-dk-on') !== on) html.classList.toggle('tpx-dk-on', on);
+        if (!dock) { if (!on || !construire()) return; brancher(); }
+        var v = on && !clavier; if (v === visible) return; visible = v;
+        if (v) { marge(); guetter(); copier(); extreme = window.pageYOffset; taille(false); }
+        dock.classList.toggle('is-cache', !v);
+    }
+    /* ── Largeur de la barre de défilement : gardée telle quelle pendant qu'une fenêtre la masque, la barre des pages ne bouge donc pas ── */
+    function marge() {
+        var b = getComputedStyle(document.body), h = getComputedStyle(html);
+        if (b.overflowY === 'hidden' || h.overflowY === 'hidden' || b.position === 'fixed') {
+            if (!sb && (sb = parseFloat(html.style.getPropertyValue('--scrollbar-w')) || 0)) dock.style.setProperty('--dk-sb', sb + 'px');
+            return;
+        }
+        var w = window.innerWidth - html.clientWidth; if (!(w > 0 && w < 40)) w = 0;
+        if (w !== sb) { sb = w; dock.style.setProperty('--dk-sb', w + 'px'); }
+    }
+    /* ── Pied de page sombre sous la barre : teinte sombre ── */
+    function guetter() {
+        var f = document.querySelector('.footer'); if (!f || typeof IntersectionObserver !== 'function') return;
+        if (guet) { guet.disconnect(); guet = null; } if (!dock.offsetHeight) return;   /* barre classique choisie */
+        var b = Math.round(dock.offsetHeight / 2 + (parseFloat(getComputedStyle(dock).bottom) || 14));
+        guet = new IntersectionObserver(function (l) {
+            var c = (getComputedStyle(f).backgroundColor.match(/[\d.]+/g) || [255, 255, 255]).map(Number);
+            dock.classList.toggle('is-sombre', l[l.length - 1].isIntersecting && c[0] * .3 + c[1] * .59 + c[2] * .11 < 110);
+        }, { rootMargin: '-' + Math.max(0, window.innerHeight - b - 1) + 'px 0px -' + b + 'px 0px' });
+        guet.observe(f);
+    }
+    function saisie(e) { return !!(e && e.matches && (e.isContentEditable || e.matches('textarea, input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="button"]):not([type="submit"])'))); }
+
+    function brancher() {
+        var g = null, ignorer = false;
+        piste.addEventListener('click', function (e) { if (ignorer) { ignorer = false; return; } var b = e.target.closest('.tpx-dk-b'); if (b) aller(b); });
+        /* glisser le doigt d'un onglet à l'autre */
+        piste.addEventListener('pointerdown', function (e) { if (e.button || !e.isPrimary) return; ignorer = false; g = { i: e.pointerId, x: e.clientX, on: false, b: null }; });
+        piste.addEventListener('pointermove', function (e) {
+            if (!g || e.pointerId !== g.i) return;
+            if (!g.on) {
+                if (Math.abs(e.clientX - g.x) < 10) return;
+                g.on = true; g.r = piste.getBoundingClientRect(); g.v = vus(); if (anim) { anim.cancel(); anim = null; }
+                try { piste.setPointerCapture(e.pointerId); } catch (x) {}
+            }
+            var n = g.v.length, w = g.r.width / n, x = Math.max(0, Math.min(e.clientX - g.r.left - w / 2, g.r.width - w));
+            bulle.style.transform = 'translateX(' + (x / w * 100) + '%) scale(1.05, 1.08)';
+            var b = g.v[Math.round(x / w)]; if (b !== g.b) { g.b = b; allumer(b); }
+        });
+        var lacher = function (e) {
+            if (!g || e.pointerId !== g.i) return; var f = g; g = null; if (!f.on) return;
+            ignorer = true; setTimeout(function () { ignorer = false; }, 60);
+            if (e.type === 'pointerup' && f.b && f.b !== actif) aller(f.b); else choisir(actif);
+        };
+        piste.addEventListener('pointerup', lacher); piste.addEventListener('pointercancel', lacher);
+        dock.querySelector('.tpx-dk-todo').addEventListener('click', function () { var t = id('global-todo-btn'); if (t) t.click(); });
+        window.addEventListener('scroll', defile, { passive: true });
+        document.addEventListener('focusin', function (e) { if (tactile && saisie(e.target)) { clavier = true; montrer(); } });
+        document.addEventListener('focusout', function () { if (clavier) setTimeout(function () { if (!saisie(document.activeElement)) { clavier = false; montrer(); } }, 120); });
+        new MutationObserver(copier).observe(nav, { attributes: true, subtree: true, attributeFilter: ['class', 'style', 'hidden'] });
+        var rt = 0; window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { marge(); guetter(); }, 150); });
+        if (typeof ResizeObserver === 'function') new ResizeObserver(marge).observe(html);
+        new MutationObserver(guetter).observe(html, { attributes: true, attributeFilter: ['data-theme'] });
+        /* le compteur de la To-Do est ajouté après coup */
+        var essais = 0, t = setInterval(function () { var c = id('global-todo-count'); if (!c && ++essais < 60) return; clearInterval(t); if (c) { new MutationObserver(copier).observe(c, { attributes: true, childList: true, characterData: true, subtree: true }); copier(); } }, 400);
+    }
+    function demarrer() {
+        main = id('main-content'); montrer();
+        if (main) new MutationObserver(montrer).observe(main, { attributes: true, attributeFilter: ['class'] });
+        new MutationObserver(montrer).observe(html, { attributes: true, attributeFilter: ['class'] });
+    }
+
+    /* ── Choix enregistré sur le compte : une barre pour les ordinateurs, une pour les téléphones et tablettes, une transparence commune ── */
+    var CHAMP = tactile ? 'barreTactile' : 'barrePc', CLE = tactile ? 'tpx-barre-tactile' : 'tpx-barre-pc';
+    window.tpxBarre = {
+        mode: function () { return html.classList.contains('tpx-verre') ? 'verre' : 'classique'; },
+        transparence: function () { var t = html.getAttribute('data-verre'); return t === 'discret' || t === 'fort' ? t : 'moyen'; },
+        appliquer: function (d, garder) {
+            if (!d) return; var m = d[CHAMP], t = d.barreTransparence, p = {}, n = 0;
+            if (m === 'verre' || m === 'classique') {
+                try { localStorage.setItem(CLE, m); } catch (e) {}
+                p[CHAMP] = m; n++;
+                if (m !== this.mode()) {
+                    var pg = document.querySelector('.app-page.active'), y = window.pageYOffset, a = pg ? pg.getBoundingClientRect().top : 0;
+                    html.classList.toggle('tpx-verre', m === 'verre'); montrer();
+                    if (pg && y > 0) { var e = pg.getBoundingClientRect().top - a; if (e) try { window.scrollTo({ top: Math.max(0, y + e), behavior: 'instant' }); } catch (x) {} }   /* le contenu lu reste à sa place */
+                    window.dispatchEvent(new Event('resize'));   /* la barre classique et les raccourcis de l'en-tête se recalent */
+                }
+            }
+            if (t === 'discret' || t === 'moyen' || t === 'fort') {
+                try { localStorage.setItem('tpx-barre-transparence', t); } catch (e) {}
+                p.barreTransparence = t; n++;
+                if (t !== this.transparence()) { if (t === 'moyen') html.removeAttribute('data-verre'); else html.setAttribute('data-verre', t); }
+            }
+            if (garder && n && typeof window._saveUserSettings === 'function') { try { window._saveUserSettings(p); } catch (e) {} }
+        },
+        champ: CHAMP
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', demarrer); else demarrer();
+})();
+</script>
+<script id="tpx-barre-settings-js">
+/* Paramètres, rubrique Design : carte « Barre de navigation », sous « Police d'écriture » */
+(function () {
+    'use strict';
+    var html = document.documentElement, B = window.tpxBarre; if (!B) return;
+    var MODES = [
+        { key: 'classique', name: 'Classique', icon: 'fa-window-maximize', desc: 'En haut de la page.', prev: '<i class="h"></i><i class="l" style="top:29px"></i><i class="l l3" style="top:45px"></i>' },
+        { key: 'verre', name: 'Verre', icon: 'fa-droplet', desc: 'En bas de l’écran.', prev: '<i class="l" style="top:8px"></i><i class="l l3" style="top:24px"></i><i class="v"></i>' }
+    ];
+    var TR = [{ key: 'discret', name: 'Discrète', a: .9, f: 4 }, { key: 'moyen', name: 'Moyenne', a: .6, f: 3 }, { key: 'fort', name: 'Forte', a: .28, f: 1.5 }];
+    function plein() { try { return html.classList.contains('tpx-dk-leger') || !(CSS.supports('backdrop-filter', 'blur(1px)') || CSS.supports('-webkit-backdrop-filter', 'blur(1px)')) || matchMedia('(prefers-reduced-transparency: reduce)').matches || matchMedia('(prefers-contrast: more)').matches; } catch (e) { return false; } }
+    function opt(attr, o, prev, extra) {
+        return '<button type="button" class="tpx-theme-opt" role="radio" aria-checked="false" ' + attr + '="' + o.key + '">' + prev +
+            '<span class="tpx-theme-name">' + (o.icon ? '<i class="fas ' + o.icon + '" aria-hidden="true"></i>' : '') + o.name + '</span>' + (extra || '') +
+            '<span class="tpx-theme-check" aria-hidden="true"><i class="fas fa-check"></i></span></button>';
+    }
+    function build() {
+        var c = document.createElement('div'); c.className = 'settings-card tpx-barre-set'; c.id = 'tpx-barre-settings'; c.setAttribute('data-setting', 'tpx-barre');
+        c.innerHTML = '<div class="settings-card-head"><div class="settings-card-icon scope"><i class="fas fa-bars-staggered"></i></div><div class="settings-card-titles">' +
+                '<div class="settings-card-title">Barre de navigation</div>' +
+                '<div class="settings-card-sub">Choisissez la barre des pages. Votre choix est gardé sur votre compte, pour ' + (html.classList.contains('tpx-tac') ? 'vos téléphones et tablettes.' : 'vos ordinateurs.') + '</div></div></div>' +
+            '<div class="tpx-theme-grid tpx-barre-grid" role="radiogroup" aria-label="Barre de navigation">' + MODES.map(function (o) { return opt('data-barre-opt', o, '<span class="tpx-barre-prev" aria-hidden="true">' + o.prev + '</span>', '<span class="tpx-theme-desc">' + o.desc + '</span>'); }).join('') + '</div>' +
+            '<div class="tpx-barre-transp"><div class="tpx-barre-sst">Transparence</div><div class="tpx-theme-grid" role="radiogroup" aria-label="Transparence de la barre">' +
+            TR.map(function (o) { return opt('data-transp-opt', o, '<span class="tpx-barre-prev" aria-hidden="true" style="--pa:' + o.a + ';--pf:' + o.f + 'px"><i class="c c1"></i><i class="c c2"></i><i class="c c3"></i><i class="v"></i></span>'); }).join('') + '</div></div>';
+        c.addEventListener('click', function (e) {
+            var b = e.target.closest ? e.target.closest('.tpx-theme-opt') : null; if (!b) return;
+            var m = b.getAttribute('data-barre-opt'), t = b.getAttribute('data-transp-opt'), d = {};
+            if (m && m !== B.mode()) { d[B.champ] = m; B.appliquer(d, true); }
+            if (t && t !== B.transparence()) { d.barreTransparence = t; B.appliquer(d, true); }
+            sync();
+            if (m === 'verre') requestAnimationFrame(function () { montrerTransp(c); });
+        });
+        return c;
+    }
+    /* barre en verre choisie : la fenêtre descend jusqu'au choix de la transparence */
+    function montrerTransp(c) {
+        var b = c.closest('.settings-modal-body'), z = c.querySelector('.tpx-barre-transp'); if (!b || z.hidden) return;
+        var d = Math.round(z.getBoundingClientRect().bottom - b.getBoundingClientRect().bottom + 32); if (d <= 0) return;
+        var calme = false; try { calme = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+        b.scrollTo({ top: b.scrollTop + d, behavior: calme ? 'auto' : 'smooth' });
+    }
+    function sync() {
+        var c = document.getElementById('tpx-barre-settings'); if (!c) return; var m = B.mode(), t = B.transparence();
+        c.querySelectorAll('.tpx-theme-opt').forEach(function (b) {
+            var on = b.getAttribute('data-barre-opt') === m || b.getAttribute('data-transp-opt') === t, v = on ? 'true' : 'false';
+            if (b.getAttribute('aria-checked') !== v || b.classList.contains('is-on') !== on) { b.classList.toggle('is-on', on); b.setAttribute('aria-checked', v); }
+        });
+        var z = c.querySelector('.tpx-barre-transp'), h = m !== 'verre' || plein(); if (z.hidden !== h) z.hidden = h;
+    }
+    var nPlace = 0, tPlace = 0, pausedUntil = 0;
+    function place() {
+        var now = Date.now(); if (now < pausedUntil) return; if (now - tPlace > 1000) { tPlace = now; nPlace = 0; } if (++nPlace > 40) { pausedUntil = now + 1000; return; }   /* garde-fou : jamais de boucle sans fin avec un autre module */
+        var body = document.querySelector('#settings-modal-overlay .settings-modal-body'), ref = document.getElementById('tpx-font-settings'); if (!body || !ref || !body.contains(ref)) return;
+        var c = document.getElementById('tpx-barre-settings') || build();
+        if (ref.nextElementSibling !== c) ref.parentNode.insertBefore(c, ref.nextElementSibling);
+        sync();
+    }
+    function bind() {
+        var ov = document.getElementById('settings-modal-overlay'), body = ov ? ov.querySelector('.settings-modal-body') : null; if (!body) return false;
+        place();
+        new MutationObserver(function () { if (ov.classList.contains('active')) { place(); setTimeout(place, 0); setTimeout(place, 250); } }).observe(ov, { attributes: true, attributeFilter: ['class'] });
+        new MutationObserver(place).observe(body, { childList: true, subtree: true });
+        new MutationObserver(sync).observe(html, { attributes: true, attributeFilter: ['class', 'data-verre'] });
+        return true;
+    }
+    function start() { if (!bind()) { var n = 0, iv = setInterval(function () { if (bind() || ++n > 40) clearInterval(iv); }, 250); } }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
+</script>
+<!-- ═══ FIN BARRE DES PAGES EN VERRE ═══ -->
 <style id="tpx-set2-css">
 #settings-modal-inner.tpx-set2 { display: flex; flex-direction: column; overflow: hidden; }
 @media (min-width: 768px) {
@@ -74860,7 +75232,7 @@ body.tg-grid-on #page-items .filter-bar .config-resources-btn { grid-column: 1 /
 .tpx-set2 .settings-card.tpx-off, .tpx-set2 #fc-onb-row.tpx-off, .tpx-set2 .tpx-off-wrap { display: none !important; }
 .tpx-set2 .settings-modal-body .settings-card.tpx-on { margin-top: 0 !important; }   /* toutes les rubriques commencent à la même hauteur (celles du conteneur #tpx-settings-card avaient 1rem en plus) */
 .tpx-set2 #tpx-settings-card { margin-top: 0 !important; padding-top: 0 !important; }
-.tpx-set2 .settings-modal-body .settings-card.tpx-on + .settings-card.tpx-on { margin-top: 1rem !important; }   /* rubrique regroupée (Thème et police) : les deux cartes l'une sous l'autre */
+.tpx-set2 .settings-modal-body .settings-card.tpx-on + .settings-card.tpx-on { margin-top: 1rem !important; }   /* rubrique regroupée (Design, Mes tours) : les cartes l'une sous l'autre */
 .tpx-set2 .settings-card.tpx-on { animation: tpxSetIn .22s ease both; }
 @keyframes tpxSetIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 @keyframes tpxPgIn { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
@@ -74908,9 +75280,9 @@ body.tg-grid-on #page-items .filter-bar .config-resources-btn { grid-column: 1 /
     function q(s, r) { return (r || document).querySelector(s); }
     function title(c) { var t = c.querySelector('.settings-card-title'); return t ? t.textContent.trim() : ''; }
     /* rubriques regroupées dans le sommaire (par id ou par titre) ; un groupe ne s'applique que s'il réunit au moins deux réglages */
-    var GROUPS = { 'tpx-theme-settings': 'grp-apparence', 'tpx-font-settings': 'grp-apparence' };
+    var GROUPS = { 'tpx-theme-settings': 'grp-apparence', 'tpx-font-settings': 'grp-apparence', 'tpx-barre-settings': 'grp-apparence' };
     var TGROUPS = { 'Affichage des tours': 'grp-tours', 'Barème par défaut': 'grp-tours', 'Nombre de tours': 'grp-tours', 'QCM fait': 'grp-tours' };
-    var GLABEL = { 'grp-apparence': 'Thème et police', 'grp-tours': 'Mes tours' }, liveG = {};
+    var GLABEL = { 'grp-apparence': 'Design', 'grp-tours': 'Mes tours' }, liveG = {};
     function groupOf(c) { return GROUPS[c.id] || TGROUPS[title(c)] || null; }
     function keyOf(c) { var g = groupOf(c); return g && liveG[g] ? g : (c.id || title(c)); }
     /* cartes disponibles (celles que le site affiche), dans l'ordre */
@@ -78812,7 +79184,7 @@ html body .pdd-chip.pdd-spec-btn.tpx-pdd-open .pdd-spec-pill { background: #fff 
     }
     /* bouton To-Do de la navigation : même forme que sa pastille rouge (mêmes classes), en bleu, coin opposé */
     function tdBadgeNav(nj, tj) {
-        [document.getElementById('global-todo-btn'), document.querySelector('#tpx-hnav .tpx-hn-btn.is-todo')].forEach(function (b) {
+        [document.getElementById('global-todo-btn'), document.querySelector('#tpx-hnav .tpx-hn-btn.is-todo'), document.querySelector('#tpx-dock .tpx-dk-todo')].forEach(function (b) {
             if (!b) return;
             var rouge = b.id === 'global-todo-btn' ? document.getElementById('global-todo-count') : b.querySelector('.tpx-hn-cnt');
             var bl = b.querySelector('.tpx-td-nj');
